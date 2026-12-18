@@ -1,6 +1,6 @@
 # EmotionEdge benchmark
 
-Measured 2026-10-31 06:21 UTC at commit `ac3feb3d3d7f`, translating English into Hindi with `config/pipeline.engines.yaml`. Ranges are the lowest and highest of 5 runs; where a median is given, it comes first. Every run is in `benchmark.json` next to this file. Regenerate both with `ml/eval/benchmark.py` (its docstring has the commands).
+Measured 2026-12-18 07:03 UTC at commit `7c0674db2d27`, translating English into Hindi with `config/pipeline.engines.yaml`. Ranges are the lowest and highest of 5 runs; where a median is given, it comes first. Every run is in `benchmark.json` next to this file. Regenerate both with `ml/eval/benchmark.py` (its docstring has the commands).
 
 | Machine | |
 |---|---|
@@ -13,58 +13,58 @@ Measured 2026-10-31 06:21 UTC at commit `ac3feb3d3d7f`, translating English into
 
 | Target | Goal | cpu | auto |
 |---|---|---|---|
-| End to end p95, jfk.wav (real time) | < 800 ms | 1065 (1040–1065) ms, **missed** | 496 (438–578) ms, met |
-| End to end p95, 3 back-to-back sentences (real time) | < 800 ms | 1229 (1222–1287) ms, **missed** | 677 (657–696) ms, met |
-| ASR real-time factor p95, jfk.wav | < 0.3 | 0.505–0.531, **missed** | 0.109–0.126, met |
+| End to end p95, jfk.wav (real time) | < 800 ms | 968 (958–991) ms, **missed** | 347 (347–387) ms, met |
+| End to end p95, 3 back-to-back sentences (real time) | < 800 ms | 1127 (1098–1149) ms, **missed** | 631 (628–642) ms, met |
+| ASR real-time factor p95, jfk.wav | < 0.3 | 0.424–0.442, **missed** | 0.066–0.074, met |
 | Peak RAM, real-time runs | < 3 GB | 2.2 GB, met | 1.9–2.0 GB, met |
 | Audio dropouts, real-time runs | 0 | 0 samples, met | 0 samples, met |
-| Emotion consistency (ECS), RAVDESS | ≥ 0.75 | – | 0.822–0.827, met |
+| Emotion consistency (ECS), RAVDESS | ≥ 0.75 | – | 0.827–0.833, met |
 
 ## Latency, real time: jfk.wav: 11 s, 4 utterances with pauses
 
 | Row | Budget | cpu p50 | cpu p95 | auto p50 | auto p95 |
 |---|---|---|---|---|---|
-| VAD endpoint hangover | 160 ms | 166 | 172–173 | 166 | 172 |
-| Emotion fusion | 40 ms | 87–166 | 158–207 | 27–35 | 59–115 |
-| ASR final decode | 220 ms | 260–283 | 337–348 | 4–32 | 103–248 |
-| Emotion state | 10 ms | 1–5 | 4–25 | 1–5 | 5–17 |
-| Translation, final pass | 120 ms | 207–211 | 274–288 | 75–93 | 99–128 |
+| VAD endpoint hangover | 160 ms | 166 | 172 | 166 | 172 |
+| Emotion fusion | 40 ms | 65–83 | 114–154 | 18–19 | 50–58 |
+| ASR final decode | 220 ms | 178–186 | 271–291 | 0 | 39–57 |
+| Emotion state | 10 ms | 0–1 | 4–18 | 0–1 | 3–61 |
+| Translation, final pass | 120 ms | 203–219 | 273–299 | 49–57 | 83–87 |
 | Emotion controller | 5 ms | 0 | 0 | 0 | 0 |
-| TTS first chunk | 160 ms | 274–315 | 345–389 | 63–67 | 99–112 |
-| Playout buffer | 60 ms | 0–3 | 58–154 | 0–3 | 0–7 |
-| **End to end** | 800 ms (p95) | **958–1008** | **1040–1065** | **340–389** | **438–578** |
+| TTS first chunk | 160 ms | 240–274 | 299–321 | 52–56 | 75–89 |
+| Playout buffer | 60 ms | 0–3 | 99–225 | 0 | 2–5 |
+| **End to end** | 800 ms (p95) | **844–893** | **958–991** | **307–324** | **347–387** |
 
-- **cpu:** CPU time 4.5–4.7 s per second of audio (model loading included), GPU memory 0 MB, ASR WER 0.000. At the start of the runs: load average 1.1–2.0, GPU at 53–57 °C
-- **auto:** CPU time 0.7–0.8 s per second of audio (model loading included), GPU memory 2950–3480 MB, ASR WER 0.000. At the start of the runs: load average 0.8–1.7, GPU at 55–56 °C
+- **cpu:** CPU time 3.9 s per second of audio (model loading included), GPU memory 0 MB, ASR WER 0.000. At the start of the runs: load average 1.4–2.2, GPU at 48–52 °C
+- **auto:** CPU time 0.5–0.6 s per second of audio (model loading included), GPU memory 2951–2961 MB, ASR WER 0.000. At the start of the runs: load average 0.7–1.9, GPU at 50–52 °C
 
 ## Latency, real time: 3 back-to-back sentences: 10 s, Piper's voice without its noise
 
 | Row | Budget | cpu p50 | cpu p95 | auto p50 | auto p95 |
 |---|---|---|---|---|---|
 | VAD endpoint hangover | 160 ms | 178 | 178 | 178 | 178 |
-| Emotion fusion | 40 ms | 154–174 | 186–206 | 4–32 | 27–51 |
-| ASR final decode | 220 ms | 174–373 | 222–380 | 12–28 | 23–33 |
-| Emotion state | 10 ms | 1–56 | 1–75 | 0–12 | 0–15 |
-| Translation, final pass | 120 ms | 244–260 | 315–324 | 81–110 | 105–121 |
+| Emotion fusion | 40 ms | 67–110 | 93–130 | 17–19 | 19–28 |
+| ASR final decode | 220 ms | 133–162 | 161–252 | 0–4 | 4–7 |
+| Emotion state | 10 ms | 1–35 | 13–36 | 0 | 0–1 |
+| Translation, final pass | 120 ms | 240–244 | 315–345 | 67–73 | 89–97 |
 | Emotion controller | 5 ms | 0 | 0 | 0 | 0 |
-| TTS first chunk | 160 ms | 324–340 | 324–404 | 64–67 | 95–109 |
-| Playout buffer | 60 ms | 0–5 | 299–386 | 0–5 | 296–332 |
-| **End to end** | 800 ms (p95) | **1098–1196** | **1222–1287** | **389–422** | **657–696** |
+| TTS first chunk | 160 ms | 266–283 | 274–296 | 53–55 | 75–93 |
+| Playout buffer | 60 ms | 1–5 | 339–373 | 0–5 | 307–322 |
+| **End to end** | 800 ms (p95) | **958–991** | **1098–1149** | **348–365** | **628–642** |
 
-- **cpu:** CPU time 4.3–4.5 s per second of audio (model loading included), GPU memory 0 MB, ASR WER 0.000. At the start of the runs: load average 1.9–2.5, GPU at 57–58 °C
-- **auto:** CPU time 0.7–0.8 s per second of audio (model loading included), GPU memory 2952–3480 MB, ASR WER 0.000. At the start of the runs: load average 0.8–0.9, GPU at 54 °C
+- **cpu:** CPU time 3.7–3.8 s per second of audio (model loading included), GPU memory 0 MB, ASR WER 0.000. At the start of the runs: load average 1.9–2.2, GPU at 52–53 °C
+- **auto:** CPU time 0.5–0.6 s per second of audio (model loading included), GPU memory 2949–3479 MB, ASR WER 0.000. At the start of the runs: load average 0.6–0.8, GPU at 50 °C
 
 ## Quality
 
 | Measure | Data | Result |
 |---|---|---|
 | ASR WER | RAVDESS, 48 clips | 0.042 |
-| ECS, mean | RAVDESS, 48 clips | 0.822–0.827 |
-| ECS ≥ 0.75, share of clauses | | 0.78–0.80 |
+| ECS, mean | RAVDESS, 48 clips | 0.827–0.833 |
+| ECS ≥ 0.75, share of clauses | | 0.78–0.81 |
 | Input emotion read correctly | | 0.65 |
-| Output heard as the input's emotion | | 0.39–0.42 |
-| Output heard as non-neutral | | 0.24–0.28 |
-| Arousal CCC, input vs output | | 0.07–0.13 |
+| Output heard as the input's emotion | | 0.42–0.46 |
+| Output heard as non-neutral | | 0.28–0.32 |
+| Arousal CCC, input vs output | | 0.17–0.20 |
 | Emotion from the voice (emotion2vec+): UAR / macro F1 | RAVDESS, 1440 items | 0.801 / 0.733 |
 | Emotion from the voice (emotion2vec+): CCC V / A / D | | 0.86 / 0.84 / 0.83 |
 | Emotion from the words (DistilRoBERTa): UAR / macro F1 | MELD test, 2610 items | 0.431 / 0.408 |
@@ -74,7 +74,7 @@ Measured 2026-10-31 06:21 UTC at commit `ac3feb3d3d7f`, translating English into
 
 ## Runtime overhead (stand-in engines, `ee_bench`)
 
-End to end p95 182.3–204.9 ms, peak RAM 53–54 MB, dropouts 0: the scheduler, queues and DSP without neural models.
+End to end p95 182.2–182.3 ms, peak RAM 54 MB, dropouts 0: the scheduler, queues and DSP without neural models.
 
 ## Models
 
@@ -83,7 +83,7 @@ End to end p95 182.3–204.9 ms, peak RAM 53–54 MB, dropouts 0: the scheduler,
 | `vad.silero.v6` | fp32 | `1a153a22f450` | MIT |
 | `speaker.ecapa.voxceleb` | fp32 | `f4f3668ae062` | Apache-2.0 (speechbrain/spkrec-ecapa-voxceleb) |
 | `asr.whisper.base.q5_1` | q5_1 | `422f1ae452ad` | MIT |
-| `emotion.acoustic.emotion2vec_plus_base` | fp32 | `6bc236251ec3` | FunASR model license (emotion2vec/emotion2vec_plus_base): attribution required |
+| `emotion.acoustic.emotion2vec_plus_base` | fp32 | `e8ea6a219975` | FunASR model license (emotion2vec/emotion2vec_plus_base): attribution required |
 | `emotion.lexical.distilroberta_en` | int8 | `327eb0811222` | none stated (j-hartmann/emotion-english-distilroberta-base): clear before shipping |
 | `mt.nllb200.distilled600m.emo.int8` | int8 | `dd18b774814a` | CC-BY-NC-4.0 (non-commercial) |
 | `tts.kokoro.82m.hi` | fp32 | `0e50eebba3bc` | Apache-2.0 (hexgrad/Kokoro-82M) |
