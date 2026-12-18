@@ -228,4 +228,8 @@ std::unique_ptr<IAsrEngine> make_whisper_engine(const std::string& model_path, c
     return std::make_unique<WhisperEngine>(model_path, params);
 }
 
+bool whisper_runs_on_gpu(const Params& params) {
+    return params.flag("gpu", params.str("device", "auto") != "cpu") && ggml_gpu_name() != nullptr;
+}
+
 }  // namespace ee

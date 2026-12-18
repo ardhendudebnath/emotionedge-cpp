@@ -94,11 +94,15 @@ stages:
     type: asr
     thread: T2-asr
     params:
-      # On the GPU in a build with EE_WHISPER_CUDA (pipeline.device: auto): the final decode takes
-      # ~35 ms instead of ~230 ms on these 4 cores, with the same transcripts.
+      # On the GPU in a build with EE_WHISPER_CUDA (pipeline.device: auto), whisper small: WER on
+      # RAVDESS 0.056 -> 0.036 clean and 17-34% lower in white and pink noise than base, for
+      # 130-250 MB more GPU memory and no measurable end-to-end latency (ml/README.md, "Whisper
+      # small"). On the CPU (device: cpu, or no GPU backend) small's final decode takes ~2.5 s
+      # against ~190 ms for base, so cpu_model_id is loaded there.
       engine: whisper
-      model_id: asr.whisper.base.q5_1
-      language: auto          # automatic language ID, held by the session's language prior:
+      model_id: asr.whisper.small.q5_1
+      cpu_model_id: asr.whisper.base.q5_1
+      language: auto        # automatic language ID, held by the session's language prior:
       # whisper names each utterance's language from its first second, and short shouts and noise
       # flip it (15 of 212 clean RAVDESS utterances). The session starts in source_language and
       # moves only when whisper is at least language_switch_p sure of another language

@@ -629,6 +629,50 @@ before.
 - **What's left in steady noise is the VAD's and the recognizer's.** That is the next work: the
   VAD's drifting state, then noise suppression or a larger whisper model.
 
+### Whisper small
+
+Most of the remaining errors in noise are the recognizer's: whisper base mishears the words. The
+next size up, whisper small, was tried as q5_1 like base (190 MB against 60 MB). The noise runs
+were repeated with `--set asr.model_id=asr.whisper.small.q5_1` on the build of "Silero in steady
+noise" below (both Silero states, the language prior):
+
+| Input | WER, base | WER, small | Emotion read right, base / small |
+|---|---|---|---|
+| clean | 0.056 | **0.036** | 0.615 / 0.620 |
+| white 20 dB | 0.260 | **0.171** | 0.536 / 0.542 |
+| white 10 dB | 0.535 | **0.428** | 0.359 / 0.375 |
+| white 5 dB | 0.669 | **0.536** | 0.260 / 0.276 |
+| pink 20 dB | 0.163 | **0.108** | 0.568 / 0.552 |
+| pink 10 dB | 0.385 | **0.304** | 0.490 / 0.500 |
+| pink 5 dB | 0.544 | **0.454** | 0.370 / 0.370 |
+
+- **WER falls by 34–36% clean and at 20 dB, and by 17–21% at 10 and 5 dB.** The missed clips are
+  the same (they are the VAD's), and the emotion is read right as often, within ±0.02.
+- **Latency on the GPU:** real time, one binary, base and small in 5 interleaved blocks, each run
+  on mains and a quiet machine (no llama-server, load < 1.5, GPU idle):
+
+  | Input | End to end p50, base / small (median of 5) | p95, base / small | ASR final p50, base / small |
+  |---|---|---|---|
+  | jfk.wav (4 utterances) | 307 / 324 ms | 387 / 397 ms | 0.5 / 10.6 ms |
+  | 60 s of clean RAVDESS (12 utterances) | 356 / 332 ms | 435 / 430 ms | 17.7 / 47.6 ms |
+
+  Small's final decode takes longer, but it starts inside the endpoint hangover (speculative
+  finals), so end to end the runs' ranges overlap: p50 307–381 ms with base, 307–365 ms with
+  small. The process uses 130–250 MB more GPU memory (medians of the device's peak use: 2970 →
+  3224 MB on jfk.wav, 2970 → 3104 MB on RAVDESS). The session capacity (`docs/batching.md`) was
+  measured with base.
+- **On the CPU it is far too slow.** The fast CPU profile on jfk.wav, real time, 2 runs each: the
+  final decode takes 186–190 ms with base and 2458–2589 ms with small, and end to end p50 goes
+  from 565 ms to 2851–2982 ms. So the ASR stage takes a `cpu_model_id` (or `cpu_model`), the
+  model it loads when whisper runs on the CPU: `device: cpu`, or a build without a GPU backend.
+  `pipeline.engines.yaml` now loads small on a GPU and base on the CPU, and the fast CPU profile
+  (`pipeline.device: cpu`) gets base.
+- **The file measured** was converted here from Hugging Face's `openai/whisper-small` with
+  whisper.cpp's `models/convert-h5-to-ggml.py`, then quantized with its `quantize` tool (q5_1).
+  The manifest fetches whisper.cpp's own `ggml-small-q5_1.bin`, the same model and quantization.
+  It is 17 bytes shorter than the conversion, and so is its f16 file against the f16 conversion,
+  so the two differ in their header or vocabulary. They were not compared otherwise.
+
 ### Silero in steady noise
 
 The candidates were compared offline first, in a model of the runtime: the front end's AGC (20 ms

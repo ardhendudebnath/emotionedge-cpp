@@ -29,6 +29,19 @@
       "source": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin"
     },
     {
+      "id": "asr.whisper.small.q5_1",
+      "task": "asr",
+      "format": "ggml",
+      "path": "asr/ggml-small-q5_1.bin",
+      "sha256": "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
+      "bytes": 190085487,
+      "languages": ["*"],
+      "devices": ["cpu", "cuda"],
+      "precision": "q5_1",
+      "license": "MIT",
+      "source": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin"
+    },
+    {
       "id": "mt.nllb200.distilled600m.int8",
       "task": "mt",
       "format": "ct2",
@@ -146,7 +159,8 @@
   "language_packs": {
     "en-hi": {
       "vad": "vad.silero.v6",
-      "asr": "asr.whisper.base.q5_1",
+      "asr": "asr.whisper.small.q5_1",
+      "asr.cpu": "asr.whisper.base.q5_1",
       "mt": "mt.nllb200.distilled600m.emo.int8",
       "tts": "tts.kokoro.82m.hi",
       "speaker": "speaker.ecapa.voxceleb",
@@ -155,7 +169,8 @@
     },
     "hi-en": {
       "vad": "vad.silero.v6",
-      "asr": "asr.whisper.base.q5_1",
+      "asr": "asr.whisper.small.q5_1",
+      "asr.cpu": "asr.whisper.base.q5_1",
       "mt": "mt.nllb200.distilled600m.int8",
       "tts": "tts.piper.en_US.lessac.medium",
       "emotion.acoustic": "emotion.acoustic.emotion2vec_plus_base"

@@ -25,7 +25,8 @@ Every model the registry (`models/manifest.json`) can load:
 | Model id | Used by | Licence | Training data, as its card states |
 |---|---|---|---|
 | `vad.silero.v6` | every pack | MIT | — |
-| `asr.whisper.base.q5_1` | every pack | MIT (whisper.cpp's conversion of OpenAI Whisper) | — |
+| `asr.whisper.small.q5_1` | every pack, on a GPU | MIT (whisper.cpp's conversion of OpenAI Whisper) | — |
+| `asr.whisper.base.q5_1` | every pack, on the CPU | MIT (whisper.cpp's conversion of OpenAI Whisper) | — |
 | `mt.nllb200.distilled600m.int8` | `hi-en`; `en-hi` without the LoRA | **CC-BY-NC-4.0** | — |
 | `mt.nllb200.distilled600m.emo.int8` | `en-hi` | **CC-BY-NC-4.0** (derived from NLLB-200) | Our MT corpus (see "Data") |
 | `tts.kokoro.82m.hi` | `en-hi` | Apache-2.0 | Permissive or public-domain audio. Two of its sets are CC BY 3.0 (Koniwa) and CC BY 4.0 (SIWIS), which require attribution; its card names them. |

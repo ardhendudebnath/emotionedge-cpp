@@ -8,6 +8,10 @@
 
 namespace ee {
 
+std::string whisper_model_key(const Params& params, bool on_gpu) {
+    return !on_gpu && (params.has("cpu_model_id") || params.has("cpu_model")) ? "cpu_model" : "model";
+}
+
 std::unique_ptr<IAsrEngine> make_asr_engine(const Params& params, const ModelRegistry* registry) {
     const std::string kind = params.str("engine", "scripted");
     if (kind == "scripted") {
@@ -17,8 +21,10 @@ std::unique_ptr<IAsrEngine> make_asr_engine(const Params& params, const ModelReg
     }
     if (kind == "whisper") {
 #if defined(EE_HAVE_WHISPER)
-        const std::string model = resolve_model_path(params, registry, "model");
+        const std::string key = whisper_model_key(params, whisper_runs_on_gpu(params));
+        const std::string model = resolve_model_path(params, registry, key);
         if (model.empty()) throw ConfigError("asr engine 'whisper' needs a 'model' path or 'model_id'");
+        if (key == "cpu_model") log::info("asr: on the CPU, so ", params.str("cpu_model_id", model), " (cpu_model)");
         return make_whisper_engine(model, params);
 #else
         (void)registry;
