@@ -428,6 +428,11 @@ What the runs found:
   - Clean WER 0.076 → 0.053.
   - Synthesised Hindi in an English-started session is now transcribed as Hindi 86–95% of the
     time, against about half before.
+- **The recognizer:** on a GPU, whisper small replaces base. WER falls from 0.056 to 0.036 clean
+  and by 17–34% in white and pink noise (0.260 → 0.171 at white 20 dB). The emotion is read as
+  before, and there is no measurable end-to-end latency cost, for 130–250 MB more GPU memory.
+  On the CPU, small's final decode takes ~2.5 s, so the CPU keeps base (`asr.cpu_model_id`;
+  `ml/README.md`, "Whisper small").
 
 **Learned prosody plan** (phase 4, the blueprint's ECS-trained controller). For sadness, the
 controller's rate, pitch, range and final contour for Kokoro come from a search against the
@@ -643,7 +648,8 @@ unpacked `libc.so` and `libm.so` linker scripts at the copy.
        comes from a load test;
      - emotion2vec+ batched across sessions;
    - the runtime on 64-bit ARM, the Jetson class of board: stand-in engines, built and tested
-     natively in CI and cross-compiled (see "64-bit ARM").
+     natively in CI and cross-compiled (see "64-bit ARM");
+   - whisper small on a GPU (base on the CPU): WER 17–36% lower, clean and in steady noise.
 
    Next:
    - robustness to noise ("Background noise"): noise suppression, and a target-speaker model

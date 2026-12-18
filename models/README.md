@@ -7,7 +7,8 @@ refuses a mismatched file.
 | id | task | size | license |
 |---|---|---|---|
 | `vad.silero.v6` | voice activity (1.3) | 2 MB | MIT |
-| `asr.whisper.base.q5_1` | streaming ASR (2.1) | 60 MB | MIT |
+| `asr.whisper.small.q5_1` | streaming ASR (2.1), on a GPU | 190 MB | MIT |
+| `asr.whisper.base.q5_1` | streaming ASR (2.1), on the CPU | 60 MB | MIT |
 | `emotion.acoustic.emotion2vec_plus_base` | acoustic emotion (2.2) | 373 MB | FunASR Model License 1.1 (attribution, among other terms) |
 | `emotion.lexical.distilroberta_en` | lexical emotion (2.2), English | 86 MB | **none stated: shipping it needs its author's permission** |
 | `mt.nllb200.distilled600m.int8` | translation (3.2) | 634 MB | **CC-BY-NC-4.0, non-commercial** |
@@ -74,8 +75,10 @@ python ml/train/learn_style_offsets.py --corpus data/mt_corpus.hi.jsonl --voice-
 
 ## Use
 
-`config/pipeline.engines.yaml` refers to these ids (`model_id: asr.whisper.base.q5_1`). A stage can
-also take a plain `model: path/to/file` instead. The build needs the matching engines:
+`config/pipeline.engines.yaml` refers to these ids (`model_id: asr.whisper.small.q5_1`). A stage can
+also take a plain `model: path/to/file` instead. The ASR stage also takes `cpu_model_id` (or
+`cpu_model`), the model it loads when whisper runs on the CPU: whisper small, the GPU's model, is
+~13× slower than base there. The build needs the matching engines:
 
 ```bash
 cmake --preset engines   # EE_WITH_ONNXRUNTIME / WHISPER / CTRANSLATE2 / PIPER

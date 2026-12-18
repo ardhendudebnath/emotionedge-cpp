@@ -239,5 +239,30 @@ TEST(StreamingAsrStage, ReportsMissingEnginesClearly) {
 #endif
 }
 
+TEST(WhisperModel, TheCpuModelIsLoadedOnlyOffTheGpu) {
+    Params p;
+    p.set("model_id", "asr.whisper.small.q5_1");
+    EXPECT_EQ(whisper_model_key(p, true), "model");
+    EXPECT_EQ(whisper_model_key(p, false), "model");  // no CPU model: the one model everywhere
+    p.set("cpu_model_id", "asr.whisper.base.q5_1");
+    EXPECT_EQ(whisper_model_key(p, true), "model");
+    EXPECT_EQ(whisper_model_key(p, false), "cpu_model");
+    Params paths;
+    paths.set("model", "small.bin");
+    paths.set("cpu_model", "base.bin");
+    EXPECT_EQ(whisper_model_key(paths, false), "cpu_model");
+}
+
+#if defined(EE_HAVE_WHISPER)
+TEST(WhisperModel, DeviceCpuNeverCountsAsTheGpu) {
+    Params p;
+    p.set("device", "cpu");
+    EXPECT_FALSE(whisper_runs_on_gpu(p));
+    Params off;
+    off.set("gpu", "false");
+    EXPECT_FALSE(whisper_runs_on_gpu(off));
+}
+#endif
+
 }  // namespace
 }  // namespace ee

@@ -40,12 +40,20 @@ public:
     [[nodiscard]] virtual AsrResult transcribe(const AsrRequest& request) = 0;
 };
 
-/// `engine: scripted` (+ `script`) or `whisper` (+ `model`/`model_id`, `threads`, `beam`,
-/// `language_prior`, `language_switch_p`: LanguagePrior).
+/// `engine: scripted` (+ `script`) or `whisper` (+ `model`/`model_id`, `cpu_model`/`cpu_model_id`,
+/// `threads`, `beam`, `language_prior`, `language_switch_p`: LanguagePrior).
 [[nodiscard]] std::unique_ptr<IAsrEngine> make_asr_engine(const Params& params, const ModelRegistry* registry);
+
+/// The params key of the whisper model to load. A model that suits a GPU can be far too slow on
+/// the CPU (whisper small decodes ~13x slower there than base), so `cpu_model` (a path) or
+/// `cpu_model_id` names the one to load when the engine runs on the CPU; otherwise "model".
+[[nodiscard]] std::string whisper_model_key(const Params& params, bool on_gpu);
 
 #if defined(EE_HAVE_WHISPER)
 [[nodiscard]] std::unique_ptr<IAsrEngine> make_whisper_engine(const std::string& model_path, const Params& params);
+/// Whether a whisper engine with these params runs on a GPU: not `device: cpu` (or `gpu: false`),
+/// and whisper.cpp was built with a GPU backend.
+[[nodiscard]] bool whisper_runs_on_gpu(const Params& params);
 #endif
 
 }  // namespace ee
