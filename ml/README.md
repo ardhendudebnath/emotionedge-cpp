@@ -740,6 +740,10 @@ each window. End to end, against the build before it (both with the language pri
 
   Babble is speech, so a detector that hears speech better hears it too. `refresh_s: 0` keeps
   the old behaviour in babble-heavy places.
+- **WER barely moves.** Whisper base gets most of the recovered clips wrong too, so what remains
+  is the recognizer's: noise suppression or a larger model.
+- **On clean speech** nothing is lost and the endpoints hold: every utterance ends where it did,
+  and 31 start earlier. The WER difference is 3–4 words of 1,152.
 
 ### What the prior and the second Silero state cost in latency
 
@@ -760,10 +764,9 @@ Every arm waited for mains power and a quiet machine (no llama-server, load < 1.
 
 - **End to end: no measurable cost.** The runs' ranges overlap completely: p50 307–365 ms
   across both arms.
-- **The ASR final's tail may be longer on RAVDESS.** A plausible cause: when the prior overrules
-  whisper and forces English, whisper is less sure of its decode and falls back to a higher
-  temperature, which decodes the final again. It is not on the critical path often enough to show
-  end to end.
+- **The ASR final's p95 on RAVDESS** was 141 against 92 ms (median of 5), but within the blocks'
+  spread: 83–149 against 91–145 ms. Temperature fallback was a suspect; it doesn't pile up even
+  in noise ("Whisper's beam search in noise" below).
 
 ### Telling the speaker from the babble (negative)
 
@@ -790,10 +793,34 @@ the babble.
   separation), or a microphone that favours the speaker. Each needs a new model or hardware. Real
   speakers vary their level less than RAVDESS's actors do, so the level cue might fare better on
   real use, but this data can't show that.
-- **WER barely moves.** Whisper base gets most of the recovered clips wrong too, so what remains
-  is the recognizer's: noise suppression or a larger model.
-- **On clean speech** nothing is lost and the endpoints hold: every utterance ends where it did,
-  and 31 start earlier. The WER difference is 3–4 words of 1,152.
+
+### Whisper's beam search in noise (negative)
+
+The ASR decodes greedily (`asr.beam: 1`). Would beam search recover words in steady noise? The
+noise runs were repeated with `--set asr.beam=N`, the same build and inputs:
+
+| Input | WER, greedy | beam 2 | beam 5 |
+|---|---|---|---|
+| clean | 0.056 | 0.062 | 0.055 |
+| white 20 dB | 0.260 | 0.260 | 0.252 |
+| white 10 dB | 0.535 | 0.530 | 0.529 |
+| white 5 dB | 0.669 | 0.672 | 0.682 |
+| pink 20 dB | 0.163 | 0.164 | 0.175 |
+| pink 10 dB | 0.385 | 0.371 | 0.394 |
+| pink 5 dB | 0.544 | 0.527 | 0.537 |
+
+- **No gain.** Over the seven inputs, the WER moves by less than 0.02 either way, and the mean by
+  less than 0.005. The missed clips are the same.
+- **The errors are acoustic.** At white 20 dB, 103 of 212 utterances come out as the exact
+  sentence. Most of the rest are English with wrong or missing words (89, some of them a clip
+  split in two), and the word most often missing is the first, "kids" (70 times). 9 are empty,
+  and 11 come out in another language. A wider search over whisper base's own hypotheses doesn't
+  find words the model didn't hear. A larger whisper model or noise suppression might.
+- **Noise doesn't slow the ASR final.** In the offline runs (greedy), the budget's ASR final row
+  has a p50 of 19–20 ms at every level, and a p95 of 22–49 ms in steady noise against 44 ms
+  clean. So temperature fallback (whisper decoding a final again, hotter, when it is unsure)
+  doesn't pile up in noise. Babble's p95 of 266 ms comes from utterances that run to the 15 s
+  cut.
 
 ## Setup
 
