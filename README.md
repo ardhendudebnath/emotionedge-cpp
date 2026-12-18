@@ -15,10 +15,10 @@ emotion-token NLLB LoRA) and emotion out (Kokoro-82M with learned style offsets)
 progress: the models run on a GPU when there is one (see [Real engines](#real-engines)).
 
 [docs/benchmark.md](docs/benchmark.md) has the current numbers, re-measured with one command. On
-an RTX 5070 Ti laptop GPU, every latency target is met: jfk.wav runs end to end in 340–389 ms p50
-and 438–578 ms p95 (target < 800 ms p95), and three back-to-back sentences in 657–696 ms p95, with
-[catch-up playout](#real-engines). A CPU alone misses it with Kokoro (1040–1065 ms p95 on
-jfk.wav); the fast CPU profile meets it (737–788 ms) without the emotion out.
+an RTX 5070 Ti laptop GPU, every latency target is met: jfk.wav runs end to end in 307–324 ms p50
+and 347–387 ms p95 (target < 800 ms p95), and three back-to-back sentences in 628–642 ms p95, with
+[catch-up playout](#real-engines). A CPU alone misses it with Kokoro (958–991 ms p95 on jfk.wav);
+the fast CPU profile meets it (737–788 ms) without the emotion out.
 
 ![emotionedge-desktop: captions with the emotion read from the voice, the Hindi translation and its ECS, and the live latency budget](docs/images/desktop.png)
 
@@ -223,9 +223,10 @@ Real time on the GPU, 8 runs each, in 4 interleaved blocks:
   Kokoro rendering at 1.3× (24 sentences × 4 voices, `eval_tts_speed.py --stretcher`). That is
   within the comparison's noise: at 1.0×, where catch-up passes the audio through, its capped
   mean differs by 0.014 between renders.
-- **The benchmark** now meets every latency target on the GPU (657–696 ms p95 on the sentences).
-  On the CPU, jfk.wav's playout buffer p95 fell from 500–778 to 58–154 ms, and its end to end
-  to 1040–1065 ms p95; the sentences are at 1222–1287 ms.
+- **The benchmark** with catch-up met every latency target on the GPU (657–696 ms p95 on the
+  sentences, in October). On the CPU, jfk.wav's playout buffer p95 fell from 500–778 to 58–154 ms,
+  and its end to end to 1040–1065 ms p95; the sentences were at 1222–1287 ms.
+  [docs/benchmark.md](docs/benchmark.md) has the current numbers.
 
 **Fast CPU profile** (`config/pipeline.cpu-fast.yaml`) meets the latency target without a GPU, by
 giving up the emotion out. On the CPU, each stage after the endpoint takes 150–300 ms: ASR

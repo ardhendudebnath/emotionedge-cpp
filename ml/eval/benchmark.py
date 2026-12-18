@@ -7,7 +7,8 @@ them up with the machine, the models and the spread over repeated runs.
         --out out/benchmark --runs 5 --devices cpu auto
     python ml/eval/benchmark.py report --results out/benchmark/results.json --out docs/benchmark.md
 
-Suites (--suites, default all; results.json keeps the others, so suites can run separately):
+Suites (--suites, default all; results.json keeps the others, so suites can run separately, and the
+report names the commit and date of each suite from an earlier run):
 - latency: real-time runs, per device, of whisper.cpp's jfk.wav and of three back-to-back
   sentences spoken by Piper (`emotionedge say`, its noise off so every render is the same).
   Latency budget rows, end to end, ASR WER, peak RAM, CPU time and GPU memory.
@@ -372,11 +373,16 @@ def render(results: dict) -> str:
     latency, transfer = results.get("latency", {}), results.get("transfer", {})
     devices = list(latency)
     runs = settings.get("runs", "?")
+    earlier = [f"{suite} at `{m.get('commit', '?')}` ({m.get('date', '?')})"
+               for suite, m in results.get("measured", {}).items()
+               if suite in results and (m.get("commit"), m.get("date")) != (env.get("commit"), env.get("date"))]
     out = ["# EmotionEdge benchmark", "",
            f"Measured {env.get('date', '?')} at commit `{env.get('commit', '?')}`"
            + (f" with local changes to {', '.join(f'`{p}`' for p in env['dirty_paths'])}" if env.get("dirty_paths")
               else " with uncommitted changes" if env.get("dirty") else "") + ", translating English into Hindi with "
-           f"`{env.get('config', '?')}`. Ranges are the lowest and highest of {runs} runs; where a median is "
+           f"`{env.get('config', '?')}`."
+           + (f" Suites from earlier runs: {'; '.join(earlier)}." if earlier else "")
+           + f" Ranges are the lowest and highest of {runs} runs; where a median is "
            "given, it comes first. Every run is in `benchmark.json` next to this file. Regenerate both with "
            "`ml/eval/benchmark.py` (its docstring has the commands).", "",
            "| Machine | |", "|---|---|",
@@ -536,11 +542,18 @@ def main(argv: Optional[List[str]] = None) -> int:
     args.emotionedge = str(Path(args.emotionedge).resolve())
     path = args.out / "results.json"
     results = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    # Which run each suite comes from: a run of some suites keeps the others' results, and the
+    # report must not date those by this run. Files from before this record date them by theirs.
+    measured = results.setdefault("measured", {})
+    for suite in SUITES:
+        if suite in results and suite not in measured and results.get("environment"):
+            measured[suite] = {k: results["environment"].get(k) for k in ("date", "commit", "dirty")}
     results["environment"] = environment(args)
     results["settings"] = {"runs": args.runs, "devices": args.devices, "set": args.set}
     for suite in args.suites:
         {"latency": latency_suite, "transfer": transfer_suite, "emotion": emotion_suite, "mt": mt_suite,
          "overhead": overhead_suite}[suite](args, results)
+        measured[suite] = {k: results["environment"][k] for k in ("date", "commit", "dirty")}
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(results, indent=1) + "\n", encoding="utf-8")  # after every suite
     print(f"wrote {path}")

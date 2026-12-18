@@ -219,6 +219,14 @@ class BenchmarkReportTest(unittest.TestCase):
         self.assertIn("| Emotion consistency (ECS), RAVDESS | ≥ 0.75 | – | 0.820, met |", report)
         self.assertIn("| ASR final decode | 220 ms | 35 | 60 | 35 | 60 |", report)
         self.assertIn("| ASR WER | RAVDESS, 48 clips | 0.042 |", report)
+        self.assertNotIn("earlier runs", report)
+
+        # A run of some suites keeps the others' results: the report dates those by their own run.
+        results["environment"]["date"] = "2026-12-18 07:03 UTC"
+        results["measured"] = {"latency": {"commit": "abc", "date": "2026-12-18 07:03 UTC"},
+                               "transfer": {"commit": "old", "date": "2026-10-30 19:16 UTC"},
+                               "mt": {"commit": "old", "date": "2026-10-30 19:16 UTC"}}  # no mt results: not named
+        self.assertIn("Suites from earlier runs: transfer at `old` (2026-10-30 19:16 UTC).", benchmark.render(results))
 
 
 class MtCorpusTest(unittest.TestCase):
