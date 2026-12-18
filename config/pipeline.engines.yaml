@@ -105,7 +105,7 @@ stages:
       # (ml/README.md, "Background noise"). language_prior: off = each utterance on its own.
       language_switch_p: 0.7
       threads: 4              # blueprint: 4 worker cores
-      beam: 1
+      beam: 1                 # greedy: beam 2 and 5 gave the same WER, clean and in noise
       audio_ctx: auto         # encoder window sized to the utterance, >= 10 s (0 = full 30 s)
       partial_interval_ms: 500
       min_partial_ms: 1000

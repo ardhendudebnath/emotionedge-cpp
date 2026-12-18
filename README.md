@@ -411,8 +411,9 @@ What the runs found:
   drifting one misses. Missed utterances in white and pink noise fell from 121 to 75, with none
   lost and the endpoints unmoved on clean speech. In babble the fresh state also hears the other
   talkers, so 170 utterances started between the speaker's, against 25 (`refresh_s: 0` turns it
-  off). What steady noise still costs is mostly the recognizer's; noise suppression (RNNoise)
-  would need a download.
+  off). What steady noise still costs is mostly the recognizer's. Beam search doesn't help
+  (whisper base mishears the words; it doesn't lose them in the search), so a larger whisper model
+  or noise suppression (RNNoise) is next, and either needs a download.
 - **Babble** (other people talking) never lets the VAD hear silence, so utterances run to the
   15 s cut, and other talkers' speech gets translated. Neither the speaker's ECAPA voice print nor
   their level told their utterances from the others' well enough: either would drop a third or
