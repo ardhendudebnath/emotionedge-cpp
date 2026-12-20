@@ -253,6 +253,18 @@ TEST(WhisperModel, TheCpuModelIsLoadedOnlyOffTheGpu) {
     EXPECT_EQ(whisper_model_key(paths, false), "cpu_model");
 }
 
+TEST(WhisperModel, TheCpuModelHasItsOwnLanguageThreshold) {
+    Params p;
+    p.set("language_switch_p", "0.8");
+    p.set("cpu_language_switch_p", "0.7");
+    EXPECT_FLOAT_EQ(whisper_params(p, "model").real("language_switch_p", 0.0f), 0.8f);
+    EXPECT_FLOAT_EQ(whisper_params(p, "cpu_model").real("language_switch_p", 0.0f), 0.7f);
+    Params one;  // no CPU threshold: the one threshold for both models
+    one.set("language_switch_p", "0.8");
+    EXPECT_FLOAT_EQ(whisper_params(one, "cpu_model").real("language_switch_p", 0.0f), 0.8f);
+    EXPECT_FALSE(whisper_params(one, "cpu_model").has("cpu_language_switch_p"));
+}
+
 #if defined(EE_HAVE_WHISPER)
 TEST(WhisperModel, DeviceCpuNeverCountsAsTheGpu) {
     Params p;

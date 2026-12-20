@@ -41,13 +41,19 @@ public:
 };
 
 /// `engine: scripted` (+ `script`) or `whisper` (+ `model`/`model_id`, `cpu_model`/`cpu_model_id`,
-/// `threads`, `beam`, `language_prior`, `language_switch_p`: LanguagePrior).
+/// `threads`, `beam`, `language_prior`, `language_switch_p`/`cpu_language_switch_p`: LanguagePrior).
 [[nodiscard]] std::unique_ptr<IAsrEngine> make_asr_engine(const Params& params, const ModelRegistry* registry);
 
 /// The params key of the whisper model to load. A model that suits a GPU can be far too slow on
 /// the CPU (whisper small decodes ~13x slower there than base), so `cpu_model` (a path) or
 /// `cpu_model_id` names the one to load when the engine runs on the CPU; otherwise "model".
 [[nodiscard]] std::string whisper_model_key(const Params& params, bool on_gpu);
+
+/// The engine's params for the model `key` names: with the CPU model, `cpu_language_switch_p`
+/// (if set) replaces `language_switch_p`. Each model's language detections need their own
+/// threshold: small names Hindi right more often than base, so it can switch at a surer p
+/// (LanguagePrior).
+[[nodiscard]] Params whisper_params(const Params& params, const std::string& key);
 
 #if defined(EE_HAVE_WHISPER)
 [[nodiscard]] std::unique_ptr<IAsrEngine> make_whisper_engine(const std::string& model_path, const Params& params);

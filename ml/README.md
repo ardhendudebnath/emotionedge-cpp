@@ -684,6 +684,32 @@ noise" below (both Silero states, the language prior):
   model it loads when whisper runs on the CPU: `device: cpu`, or a build without a GPU backend.
   `pipeline.engines.yaml` now loads small on a GPU and base on the CPU, and the fast CPU profile
   (`pipeline.device: cpu`) gets base.
+- **The language prior's threshold, re-calibrated for small.** Small's detections were logged on
+  the same English mixes and synthesised Hindi as base's ("The session's language prior"), and
+  the rule replayed. Share of utterances transcribed in their true language:
+
+  | Threshold | English clean / white 20 / white 10 / pink 10 dB | Hindi (3 voices) |
+  |---|---|---|
+  | small, no prior | 0.97 / 0.88 / 0.75 / 0.79 | 0.70–0.72 |
+  | small, 0.7 | 0.99 / 0.96 / 0.91 / 0.93 | 0.80–0.99 |
+  | **small, 0.8** | **1.00 / 0.99 / 0.93 / 0.98** | **0.87–0.96** |
+  | small, 0.9 | 1.00 / 0.99 / 0.99 / 1.00 | 0.64–0.93 |
+  | base, 0.7 (its calibration) | 0.97 / 0.95 / 0.91 / 0.93 | 0.85–0.95 |
+  | base, 0.8 | 0.98 / 0.97 / 0.90 / 0.96 | 0.56–0.88 |
+
+  Small names Hindi right far more often: 69–72% of its detections on the three voices, against
+  51–54% for base. So a Hindi speaker's session still meets a sure Hindi detection, and switches,
+  at 0.8, where base's seldom does. Both are sometimes sure and wrong (small up to p 0.94, base
+  0.99), and the higher threshold holds more of those off. End to end at 0.8 against 0.7, small on
+  the GPU:
+  - **WER:** clean 0.036 → **0.026**; white 20/10/5 dB 0.171/0.428/0.536 → 0.169/0.416/0.535;
+    pink 0.108/0.304/0.454 → 0.108/0.296/0.451. The missed clips are the same, and the emotion
+    within one clip.
+  - **Hindi:** 74 → 79 of 90, 89 → 98 of 105 and 74 → 72 of 75 utterances transcribed in Hindi
+    (237 → 249 of 270; base at 0.7: 246).
+
+  Base on the CPU keeps 0.7 (at 0.8 two Hindi voices seldom switch), so the threshold is per
+  model: `language_switch_p: 0.8`, and `cpu_language_switch_p: 0.7` for `cpu_model_id`.
 - **The file measured** was converted here from Hugging Face's `openai/whisper-small` with
   whisper.cpp's `models/convert-h5-to-ggml.py`, then quantized with its `quantize` tool (q5_1).
   The manifest fetches whisper.cpp's own `ggml-small-q5_1.bin`, the same model and quantization.
