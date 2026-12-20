@@ -435,6 +435,8 @@ What the runs found:
   before, and there is no measurable end-to-end latency cost, for 130–250 MB more GPU memory.
   On the CPU, small's final decode takes ~2.5 s, so the CPU keeps base (`asr.cpu_model_id`;
   `ml/README.md`, "Whisper small").
+  - Small's language prior switches at 0.8 (base keeps 0.7): clean WER 0.036 → 0.026, and
+    synthesised Hindi transcribed as Hindi 237 → 249 of 270 utterances.
 
 **Learned prosody plan** (phase 4, the blueprint's ECS-trained controller). For sadness, the
 controller's rate, pitch, range and final contour for Kokoro come from a search against the

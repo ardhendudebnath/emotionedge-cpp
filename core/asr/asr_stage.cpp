@@ -12,6 +12,13 @@ std::string whisper_model_key(const Params& params, bool on_gpu) {
     return !on_gpu && (params.has("cpu_model_id") || params.has("cpu_model")) ? "cpu_model" : "model";
 }
 
+Params whisper_params(const Params& params, const std::string& key) {
+    Params out = params;
+    if (key == "cpu_model" && params.has("cpu_language_switch_p"))
+        out.set("language_switch_p", params.str("cpu_language_switch_p"));
+    return out;
+}
+
 std::unique_ptr<IAsrEngine> make_asr_engine(const Params& params, const ModelRegistry* registry) {
     const std::string kind = params.str("engine", "scripted");
     if (kind == "scripted") {
@@ -24,8 +31,11 @@ std::unique_ptr<IAsrEngine> make_asr_engine(const Params& params, const ModelReg
         const std::string key = whisper_model_key(params, whisper_runs_on_gpu(params));
         const std::string model = resolve_model_path(params, registry, key);
         if (model.empty()) throw ConfigError("asr engine 'whisper' needs a 'model' path or 'model_id'");
-        if (key == "cpu_model") log::info("asr: on the CPU, so ", params.str("cpu_model_id", model), " (cpu_model)");
-        return make_whisper_engine(model, params);
+        const Params engine_params = whisper_params(params, key);
+        if (key == "cpu_model")
+            log::info("asr: on the CPU, so ", params.str("cpu_model_id", model), " (cpu_model), language_switch_p ",
+                      engine_params.str("language_switch_p", "0.7"));
+        return make_whisper_engine(model, engine_params);
 #else
         (void)registry;
         throw ConfigError("asr engine 'whisper' needs a build with -DEE_WITH_WHISPER=ON");

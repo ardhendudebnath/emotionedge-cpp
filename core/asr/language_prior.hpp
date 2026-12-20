@@ -5,11 +5,14 @@
 // Korean or Chinese. Every flip sends a transcript in the wrong language on to translation. The
 // prior keeps the session's language unless whisper is sure of another one.
 //
-// Utterances transcribed in their true language (ml/README.md, "Background noise"):
+// Utterances transcribed in their true language (ml/README.md, "Background noise"), whisper base:
 // - English, without a prior: 0.93 clean, 0.80-0.89 in noise;
 // - English, with the prior at switch_p 0.7: 0.97 and 0.91-0.95;
 // - Hindi (synthesised): 0.51-0.54 without, 0.85-0.95 with, the session having switched to it.
 // The range 0.65-0.75 is about as good; at 0.8 the Hindi sessions seldom switch.
+// Whisper small names Hindi right more often (69-72% of detections against 51-54%) and does best
+// at 0.8: English 1.00 clean and 0.93-0.99 in noise, Hindi 0.87-0.96 ("Whisper small"). So the
+// threshold is per model (whisper_params).
 #include <string>
 #include <string_view>
 #include <utility>
