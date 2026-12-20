@@ -101,6 +101,56 @@ class QualityGateTest(unittest.TestCase):
         self.assertEqual(m["ecs"], 0.81)
         self.assertEqual(m["dropout_samples"], 0.0)
 
+    def benchmark(self, rtf=0.07, gpu="GPU A", asr="asr.whisper.base.q5_1", dropped=0.0):
+        def run(e2e_p95, rss, drops=0.0):
+            return {"end_to_end_p95_ms": e2e_p95, "asr_rtf_p95": rtf, "peak_rss_mb": rss, "dropout_samples": drops}
+
+        return {"environment": {"commit": "abc", "date": "2026-12-18 07:03 UTC", "config": "config/pipeline.engines.yaml",
+                                "cpu": "CPU", "gpu": gpu, "models": [{"id": asr}, {"id": "mt.nllb"}]},
+                "measured": {"mt": {"commit": "old", "date": "2026-10-30 19:16 UTC"}},
+                "latency": {"auto": {"jfk": [run(350, 1980), run(390, 2020), run(348, 1975)],
+                                     "sentences": [run(630, 2000), run(642, 2060, drops=dropped), run(628, 1990)]},
+                            "cpu": {"jfk": [run(1100, 2200)]}},
+                "transfer": {"device": "auto", "runs": [{"wer": 0.04, "ecs_mean": 0.83}, {"wer": 0.05, "ecs_mean": 0.82},
+                                                        {"wer": 0.04, "ecs_mean": 0.84}]},
+                "emotion": {"device": "auto", "ravdess": {"emotion_uar": 0.80, "emotion_f1": 0.73, "ccc_valence": 0.86,
+                                                          "ccc_arousal": 0.84, "ccc_dominance": 0.83},
+                            "meld": {"emotion_uar": 0.43, "emotion_f1": 0.41}},
+                "mt": {"model": "mt.nllb", "auto": {"chrf": 56.7, "bleu": 31.4}, "cpu": {"chrf": 56.72, "bleu": 31.5}}}
+
+    def test_reads_the_benchmark_results(self):
+        m = quality_gate.from_benchmark(self.benchmark(dropped=12.0))
+        self.assertEqual(m["end_to_end_p95_ms"], 630)      # each input's median over runs, then the worst input
+        self.assertEqual(m["peak_rss_mb"], 2000)
+        self.assertEqual(m["dropout_samples"], 12.0)       # the worst run
+        self.assertEqual((m["wer"], m["ecs"]), (0.04, 0.83))
+        self.assertEqual((m["emotion_uar_acoustic"], m["emotion_f1"], m["emotion_uar_lexical"]), (0.80, 0.73, 0.43))
+        self.assertEqual((m["chrf"], m["bleu"]), (56.7, 31.4))
+        self.assertNotIn("comet", m)
+        cpu = quality_gate.from_benchmark(self.benchmark(), "cpu")  # transfer and emotion ran on auto only
+        self.assertEqual((cpu["end_to_end_p95_ms"], cpu["chrf"]), (1100, 56.72))
+        self.assertFalse({"wer", "ecs", "emotion_uar_acoustic"} & set(cpu))
+
+    def test_benchmark_baseline_records_its_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old, new = Path(tmp) / "old.json", Path(tmp) / "new.json"
+            old.write_text(json.dumps(self.benchmark()))
+            new.write_text(json.dumps(self.benchmark(rtf=0.2, gpu="GPU B", asr="asr.whisper.small.q5_1")))
+            baseline = Path(tmp) / "baseline.json"
+            baseline.write_text(json.dumps({"description": "kept", "metrics": {}}))
+            self.assertEqual(quality_gate.main(["--benchmark", str(old), "--baseline", str(baseline), "--update-baseline"]), 0)
+            doc = json.loads(baseline.read_text())
+            self.assertEqual(doc["description"], "kept")
+            self.assertEqual(doc["source"]["suites"]["mt"], {"commit": "old", "date": "2026-10-30 19:16 UTC"})
+            self.assertEqual(doc["source"]["suites"]["latency"]["commit"], "abc")
+            self.assertEqual(quality_gate.not_comparable(doc["source"], doc["source"]), [])
+            source = quality_gate.benchmark_source(json.loads(new.read_text()), "auto")
+            self.assertEqual(quality_gate.not_comparable(source, doc["source"]), ["gpu 'GPU B', baseline 'GPU A'"])
+            self.assertEqual(quality_gate.model_changes(source, doc["source"]),
+                             "+asr.whisper.small.q5_1, -asr.whisper.base.q5_1")
+            # The ASR real-time factor nearly tripled: within its target, but a regression.
+            self.assertEqual(quality_gate.main(["--benchmark", str(new), "--baseline", str(baseline)]), 1)
+
     def test_cli_exit_status(self):
         with tempfile.TemporaryDirectory() as tmp:
             baseline = Path(tmp) / "baseline.json"

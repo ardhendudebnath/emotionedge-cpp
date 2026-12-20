@@ -1,0 +1,10 @@
+{
+  "description": "P5 baseline of the stand-in engines (config/pipeline.yaml, no neural models): ee_bench's real-time runs, the runtime's own cost (scheduler, queues, DSP). The median of the 5 runs (ee_bench --repeat 3) in docs/benchmark.json's overhead suite, at 7c0674db2d27 (2026-12-18 07:03 UTC) on the benchmark's machine. Gate with ee_bench --json bench.json, then quality_gate.py --bench bench.json --baseline ml/eval/baseline.stand-in.json.",
+  "metrics": {
+    "end_to_end_p95_ms": 182.255,
+    "asr_rtf_p95": 0.0,
+    "ecs": 0.8080466666666666,
+    "peak_rss_mb": 54.01171875,
+    "dropout_samples": 0.0
+  }
+}

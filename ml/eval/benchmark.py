@@ -6,6 +6,7 @@ them up with the machine, the models and the spread over repeated runs.
         --manifest models/manifest.json --data data --espeak-data /usr/lib/x86_64-linux-gnu \\
         --out out/benchmark --runs 5 --devices cpu auto
     python ml/eval/benchmark.py report --results out/benchmark/results.json --out docs/benchmark.md
+    python ml/eval/quality_gate.py --benchmark out/benchmark/results.json     # the P5 gate
 
 Suites (--suites, default all; results.json keeps the others, so suites can run separately, and the
 report names the commit and date of each suite from an earlier run):
