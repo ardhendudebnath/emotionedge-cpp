@@ -1,7 +1,7 @@
 {
  "environment": {
-  "date": "2026-12-18 07:03 UTC",
-  "commit": "7c0674db2d27",
+  "date": "2026-12-20 11:51 UTC",
+  "commit": "098e484f9965",
   "dirty": false,
   "dirty_paths": [],
   "emotionedge": "emotionedge 0.1.0",
@@ -23,6 +23,12 @@
     "precision": "fp32",
     "sha256": "f4f3668ae062",
     "license": "Apache-2.0 (speechbrain/spkrec-ecapa-voxceleb)"
+   },
+   {
+    "id": "asr.whisper.small.q5_1",
+    "precision": "q5_1",
+    "sha256": "a91fdf80f97a",
+    "license": "MIT"
    },
    {
     "id": "asr.whisper.base.q5_1",
@@ -68,108 +74,240 @@
   "cpu": {
    "jfk": [
     {
-     "wall_s": 18.67998261499997,
-     "cpu_s": 43.346179,
-     "peak_rss_mb": 2243.7109375,
+     "wall_s": 20.5058983050003,
+     "cpu_s": 41.590351,
+     "peak_rss_mb": 2264.859375,
      "gpu_mem_mb": 0.0,
-     "load_1m": 1.39,
+     "load_1m": 1.56,
      "gpu_temp_c": 48.0,
-     "gpu_sm_mhz": 180.0,
+     "gpu_sm_mhz": 712.0,
      "audio_s": 11.0,
      "rows": {
       "VAD endpoint hangover": {
        "p50": 165.887,
-       "p95": 172.39,
+       "p95": 172.433,
        "target": 160.0,
        "count": 4
       },
       "Emotion fusion": {
-       "p50": 72.703,
-       "p95": 115.551,
+       "p50": 66.559,
+       "p95": 107.335,
        "target": 40.0,
        "count": 4
       },
       "ASR final decode": {
-       "p50": 186.367,
-       "p95": 278.997,
+       "p50": 165.887,
+       "p95": 258.883,
        "target": 220.0,
        "count": 4
       },
       "Emotion state": {
-       "p50": 0.451,
-       "p95": 4.142,
+       "p50": 0.475,
+       "p95": 4.62,
        "target": 10.0,
        "count": 4
       },
       "Translation, final pass": {
-       "p50": 210.943,
-       "p95": 299.007,
+       "p50": 198.655,
+       "p95": 266.239,
        "target": 120.0,
        "count": 4
       },
       "Emotion controller": {
-       "p50": 0.01,
-       "p95": 0.011,
+       "p50": 0.009,
+       "p95": 0.01,
        "target": 5.0,
        "count": 4
       },
       "TTS first chunk": {
-       "p50": 239.615,
-       "p95": 299.007,
+       "p50": 243.711,
+       "p95": 307.199,
        "target": 160.0,
        "count": 4
       },
       "Playout buffer": {
        "p50": 0.0,
-       "p95": 188.777,
+       "p95": 182.271,
        "target": 60.0,
        "count": 4
       }
      },
-     "end_to_end_p50_ms": 860.159,
-     "end_to_end_p95_ms": 957.562,
-     "asr_rtf_p95": 0.4287,
+     "end_to_end_p50_ms": 827.391,
+     "end_to_end_p95_ms": 925.695,
+     "asr_rtf_p95": 0.4269,
      "dropout_samples": 0.0,
      "wer": 0.0,
      "transcript": "And so my fellow Americans. ASK NOT! what your country can do for you! Ask what you can do for your country."
     },
     {
-     "wall_s": 18.28396207700098,
-     "cpu_s": 43.331708,
-     "peak_rss_mb": 2242.98046875,
+     "wall_s": 18.359314575998724,
+     "cpu_s": 41.838739,
+     "peak_rss_mb": 2242.12890625,
      "gpu_mem_mb": 0.0,
-     "load_1m": 1.69,
+     "load_1m": 1.49,
      "gpu_temp_c": 50.0,
+     "gpu_sm_mhz": 705.0,
+     "audio_s": 11.0,
+     "rows": {
+      "VAD endpoint hangover": {
+       "p50": 165.887,
+       "p95": 172.37,
+       "target": 160.0,
+       "count": 4
+      },
+      "Emotion fusion": {
+       "p50": 65.023,
+       "p95": 110.626,
+       "target": 40.0,
+       "count": 4
+      },
+      "ASR final decode": {
+       "p50": 161.791,
+       "p95": 260.095,
+       "target": 220.0,
+       "count": 4
+      },
+      "Emotion state": {
+       "p50": 0.823,
+       "p95": 5.695,
+       "target": 10.0,
+       "count": 4
+      },
+      "Translation, final pass": {
+       "p50": 194.559,
+       "p95": 263.812,
+       "target": 120.0,
+       "count": 4
+      },
+      "Emotion controller": {
+       "p50": 0.009,
+       "p95": 0.01,
+       "target": 5.0,
+       "count": 4
+      },
+      "TTS first chunk": {
+       "p50": 247.807,
+       "p95": 311.592,
+       "target": 160.0,
+       "count": 4
+      },
+      "Playout buffer": {
+       "p50": 0.0,
+       "p95": 165.887,
+       "target": 60.0,
+       "count": 4
+      }
+     },
+     "end_to_end_p50_ms": 811.007,
+     "end_to_end_p95_ms": 942.079,
+     "asr_rtf_p95": 0.4152,
+     "dropout_samples": 0.0,
+     "wer": 0.0,
+     "transcript": "And so my fellow Americans. ASK NOT! what your country can do for you! Ask what you can do for your country."
+    },
+    {
+     "wall_s": 18.076440734999778,
+     "cpu_s": 41.489908,
+     "peak_rss_mb": 2248.28125,
+     "gpu_mem_mb": 0.0,
+     "load_1m": 1.48,
+     "gpu_temp_c": 51.0,
+     "gpu_sm_mhz": 1507.0,
+     "audio_s": 11.0,
+     "rows": {
+      "VAD endpoint hangover": {
+       "p50": 165.887,
+       "p95": 172.461,
+       "target": 160.0,
+       "count": 4
+      },
+      "Emotion fusion": {
+       "p50": 63.999,
+       "p95": 141.311,
+       "target": 40.0,
+       "count": 4
+      },
+      "ASR final decode": {
+       "p50": 174.079,
+       "p95": 266.239,
+       "target": 220.0,
+       "count": 4
+      },
+      "Emotion state": {
+       "p50": 0.663,
+       "p95": 13.439,
+       "target": 10.0,
+       "count": 4
+      },
+      "Translation, final pass": {
+       "p50": 194.559,
+       "p95": 274.431,
+       "target": 120.0,
+       "count": 4
+      },
+      "Emotion controller": {
+       "p50": 0.009,
+       "p95": 0.011,
+       "target": 5.0,
+       "count": 4
+      },
+      "TTS first chunk": {
+       "p50": 243.711,
+       "p95": 312.409,
+       "target": 160.0,
+       "count": 4
+      },
+      "Playout buffer": {
+       "p50": 0.0,
+       "p95": 206.294,
+       "target": 60.0,
+       "count": 4
+      }
+     },
+     "end_to_end_p50_ms": 860.159,
+     "end_to_end_p95_ms": 937.695,
+     "asr_rtf_p95": 0.4159,
+     "dropout_samples": 0.0,
+     "wer": 0.0,
+     "transcript": "And so my fellow Americans. ASK NOT! what your country can do for you! Ask what you can do for your country."
+    },
+    {
+     "wall_s": 18.052905488999386,
+     "cpu_s": 41.60163,
+     "peak_rss_mb": 2249.25390625,
+     "gpu_mem_mb": 0.0,
+     "load_1m": 2.15,
+     "gpu_temp_c": 51.0,
      "gpu_sm_mhz": 180.0,
      "audio_s": 11.0,
      "rows": {
       "VAD endpoint hangover": {
        "p50": 165.887,
-       "p95": 172.426,
+       "p95": 172.585,
        "target": 160.0,
        "count": 4
       },
       "Emotion fusion": {
-       "p50": 82.943,
-       "p95": 125.951,
+       "p50": 70.655,
+       "p95": 107.519,
        "target": 40.0,
        "count": 4
       },
       "ASR final decode": {
-       "p50": 186.367,
-       "p95": 290.599,
+       "p50": 165.887,
+       "p95": 273.932,
        "target": 220.0,
        "count": 4
       },
       "Emotion state": {
-       "p50": 0.839,
-       "p95": 4.671,
+       "p50": 0.759,
+       "p95": 4.159,
        "target": 10.0,
        "count": 4
       },
       "Translation, final pass": {
-       "p50": 206.847,
-       "p95": 295.583,
+       "p50": 194.559,
+       "p95": 264.07,
        "target": 120.0,
        "count": 4
       },
@@ -180,219 +318,87 @@
        "count": 4
       },
       "TTS first chunk": {
-       "p50": 274.431,
-       "p95": 303.702,
-       "target": 160.0,
-       "count": 4
-      },
-      "Playout buffer": {
-       "p50": 0.0,
-       "p95": 98.538,
-       "target": 60.0,
-       "count": 4
-      }
-     },
-     "end_to_end_p50_ms": 860.159,
-     "end_to_end_p95_ms": 967.693,
-     "asr_rtf_p95": 0.4415,
-     "dropout_samples": 0.0,
-     "wer": 0.0,
-     "transcript": "And so my fellow Americans. ASK NOT! what your country can do for you! Ask what you can do for your country."
-    },
-    {
-     "wall_s": 18.222966354000164,
-     "cpu_s": 42.620253999999996,
-     "peak_rss_mb": 2247.65625,
-     "gpu_mem_mb": 0.0,
-     "load_1m": 1.87,
-     "gpu_temp_c": 52.0,
-     "gpu_sm_mhz": 180.0,
-     "audio_s": 11.0,
-     "rows": {
-      "VAD endpoint hangover": {
-       "p50": 165.887,
-       "p95": 172.476,
-       "target": 160.0,
-       "count": 4
-      },
-      "Emotion fusion": {
-       "p50": 65.023,
-       "p95": 113.663,
-       "target": 40.0,
-       "count": 4
-      },
-      "ASR final decode": {
-       "p50": 178.175,
-       "p95": 271.21,
-       "target": 220.0,
-       "count": 4
-      },
-      "Emotion state": {
-       "p50": 0.951,
-       "p95": 4.671,
-       "target": 10.0,
-       "count": 4
-      },
-      "Translation, final pass": {
-       "p50": 219.135,
-       "p95": 281.223,
-       "target": 120.0,
-       "count": 4
-      },
-      "Emotion controller": {
-       "p50": 0.01,
-       "p95": 0.011,
-       "target": 5.0,
-       "count": 4
-      },
-      "TTS first chunk": {
-       "p50": 251.903,
-       "p95": 320.563,
-       "target": 160.0,
-       "count": 4
-      },
-      "Playout buffer": {
-       "p50": 0.0,
-       "p95": 157.676,
-       "target": 60.0,
-       "count": 4
-      }
-     },
-     "end_to_end_p50_ms": 876.543,
-     "end_to_end_p95_ms": 987.642,
-     "asr_rtf_p95": 0.4238,
-     "dropout_samples": 0.0,
-     "wer": 0.0,
-     "transcript": "And so my fellow Americans. ASK NOT! what your country can do for you! Ask what you can do for your country."
-    },
-    {
-     "wall_s": 18.22070077600074,
-     "cpu_s": 42.396423999999996,
-     "peak_rss_mb": 2248.2421875,
-     "gpu_mem_mb": 0.0,
-     "load_1m": 1.67,
-     "gpu_temp_c": 52.0,
-     "gpu_sm_mhz": 172.0,
-     "audio_s": 11.0,
-     "rows": {
-      "VAD endpoint hangover": {
-       "p50": 165.887,
-       "p95": 172.407,
-       "target": 160.0,
-       "count": 4
-      },
-      "Emotion fusion": {
-       "p50": 74.751,
-       "p95": 153.599,
-       "target": 40.0,
-       "count": 4
-      },
-      "ASR final decode": {
-       "p50": 186.367,
-       "p95": 280.176,
-       "target": 220.0,
-       "count": 4
-      },
-      "Emotion state": {
-       "p50": 0.727,
-       "p95": 5.292,
-       "target": 10.0,
-       "count": 4
-      },
-      "Translation, final pass": {
-       "p50": 206.847,
-       "p95": 296.495,
-       "target": 120.0,
-       "count": 4
-      },
-      "Emotion controller": {
-       "p50": 0.01,
-       "p95": 0.011,
-       "target": 5.0,
-       "count": 4
-      },
-      "TTS first chunk": {
        "p50": 239.615,
-       "p95": 304.73,
+       "p95": 315.391,
        "target": 160.0,
        "count": 4
       },
       "Playout buffer": {
-       "p50": 3.103,
-       "p95": 225.446,
+       "p50": 4.159,
+       "p95": 169.983,
        "target": 60.0,
        "count": 4
       }
      },
-     "end_to_end_p50_ms": 892.927,
-     "end_to_end_p95_ms": 957.571,
-     "asr_rtf_p95": 0.4287,
+     "end_to_end_p50_ms": 827.391,
+     "end_to_end_p95_ms": 967.525,
+     "asr_rtf_p95": 0.4229,
      "dropout_samples": 0.0,
      "wer": 0.0,
      "transcript": "And so my fellow Americans. ASK NOT! what your country can do for you! Ask what you can do for your country."
     },
     {
-     "wall_s": 18.14725036299933,
-     "cpu_s": 42.423948,
-     "peak_rss_mb": 2242.52734375,
+     "wall_s": 20.36936408099973,
+     "cpu_s": 41.090514999999996,
+     "peak_rss_mb": 2247.40625,
      "gpu_mem_mb": 0.0,
-     "load_1m": 2.2,
-     "gpu_temp_c": 52.0,
+     "load_1m": 2.18,
+     "gpu_temp_c": 51.0,
      "gpu_sm_mhz": 180.0,
      "audio_s": 11.0,
      "rows": {
       "VAD endpoint hangover": {
        "p50": 165.887,
-       "p95": 172.437,
+       "p95": 172.402,
        "target": 160.0,
        "count": 4
       },
       "Emotion fusion": {
-       "p50": 74.751,
-       "p95": 129.098,
+       "p50": 62.975,
+       "p95": 176.339,
        "target": 40.0,
        "count": 4
       },
       "ASR final decode": {
-       "p50": 178.175,
-       "p95": 287.404,
+       "p50": 161.791,
+       "p95": 258.775,
        "target": 220.0,
        "count": 4
       },
       "Emotion state": {
-       "p50": 0.567,
-       "p95": 18.175,
+       "p50": 0.427,
+       "p95": 15.478,
        "target": 10.0,
        "count": 4
       },
       "Translation, final pass": {
-       "p50": 202.751,
-       "p95": 273.458,
+       "p50": 194.559,
+       "p95": 265.634,
        "target": 120.0,
        "count": 4
       },
       "Emotion controller": {
        "p50": 0.01,
-       "p95": 0.011,
+       "p95": 0.01,
        "target": 5.0,
        "count": 4
       },
       "TTS first chunk": {
-       "p50": 251.903,
-       "p95": 321.424,
+       "p50": 235.519,
+       "p95": 307.199,
        "target": 160.0,
        "count": 4
       },
       "Playout buffer": {
-       "p50": 2.463,
-       "p95": 176.846,
+       "p50": 3.743,
+       "p95": 196.83,
        "target": 60.0,
        "count": 4
       }
      },
-     "end_to_end_p50_ms": 843.775,
-     "end_to_end_p95_ms": 991.231,
-     "asr_rtf_p95": 0.4246,
+     "end_to_end_p50_ms": 827.391,
+     "end_to_end_p95_ms": 937.563,
+     "asr_rtf_p95": 0.4063,
      "dropout_samples": 0.0,
      "wer": 0.0,
      "transcript": "And so my fellow Americans. ASK NOT! what your country can do for you! Ask what you can do for your country."
@@ -400,79 +406,13 @@
    ],
    "sentences": [
     {
-     "wall_s": 16.34912463299952,
-     "cpu_s": 36.79365,
-     "peak_rss_mb": 2247.33203125,
+     "wall_s": 16.188795317000768,
+     "cpu_s": 35.523348,
+     "peak_rss_mb": 2266.1953125,
      "gpu_mem_mb": 0.0,
-     "load_1m": 2.11,
+     "load_1m": 1.7,
      "gpu_temp_c": 52.0,
-     "gpu_sm_mhz": 180.0,
-     "audio_s": 9.707619047619048,
-     "rows": {
-      "VAD endpoint hangover": {
-       "p50": 178.175,
-       "p95": 178.175,
-       "target": 160.0,
-       "count": 3
-      },
-      "Emotion fusion": {
-       "p50": 70.655,
-       "p95": 113.663,
-       "target": 40.0,
-       "count": 3
-      },
-      "ASR final decode": {
-       "p50": 137.215,
-       "p95": 190.463,
-       "target": 220.0,
-       "count": 3
-      },
-      "Emotion state": {
-       "p50": 4.799,
-       "p95": 13.104,
-       "target": 10.0,
-       "count": 3
-      },
-      "Translation, final pass": {
-       "p50": 243.711,
-       "p95": 345.248,
-       "target": 120.0,
-       "count": 3
-      },
-      "Emotion controller": {
-       "p50": 0.01,
-       "p95": 0.011,
-       "target": 5.0,
-       "count": 3
-      },
-      "TTS first chunk": {
-       "p50": 266.416,
-       "p95": 274.431,
-       "target": 160.0,
-       "count": 3
-      },
-      "Playout buffer": {
-       "p50": 2.207,
-       "p95": 372.735,
-       "target": 60.0,
-       "count": 3
-      }
-     },
-     "end_to_end_p50_ms": 991.231,
-     "end_to_end_p95_ms": 1148.885,
-     "asr_rtf_p95": 0.2894,
-     "dropout_samples": 0.0,
-     "wer": 0.0,
-     "transcript": "I can't believe you did this. I'm so sorry I didn't mean to hurt you. This is amazing, thank you so much!"
-    },
-    {
-     "wall_s": 16.164873211999293,
-     "cpu_s": 36.380625,
-     "peak_rss_mb": 2242.01171875,
-     "gpu_mem_mb": 0.0,
-     "load_1m": 2.12,
-     "gpu_temp_c": 53.0,
-     "gpu_sm_mhz": 180.0,
+     "gpu_sm_mhz": 615.0,
      "audio_s": 9.707619047619048,
      "rows": {
       "VAD endpoint hangover": {
@@ -483,61 +423,61 @@
       },
       "Emotion fusion": {
        "p50": 99.327,
-       "p95": 105.471,
+       "p95": 123.759,
        "target": 40.0,
        "count": 3
       },
       "ASR final decode": {
-       "p50": 137.215,
-       "p95": 165.887,
+       "p50": 127.999,
+       "p95": 140.191,
        "target": 220.0,
        "count": 3
       },
       "Emotion state": {
-       "p50": 18.175,
-       "p95": 33.218,
+       "p50": 37.375,
+       "p95": 54.297,
        "target": 10.0,
        "count": 3
       },
       "Translation, final pass": {
-       "p50": 243.711,
-       "p95": 315.391,
+       "p50": 231.423,
+       "p95": 299.007,
        "target": 120.0,
        "count": 3
       },
       "Emotion controller": {
        "p50": 0.01,
-       "p95": 0.011,
+       "p95": 0.01,
        "target": 5.0,
        "count": 3
       },
       "TTS first chunk": {
        "p50": 274.431,
-       "p95": 282.058,
+       "p95": 279.686,
        "target": 160.0,
        "count": 3
       },
       "Playout buffer": {
-       "p50": 0.871,
-       "p95": 346.734,
+       "p50": 0.0,
+       "p95": 352.509,
        "target": 60.0,
        "count": 3
       }
      },
      "end_to_end_p50_ms": 958.463,
      "end_to_end_p95_ms": 1097.727,
-     "asr_rtf_p95": 0.308,
+     "asr_rtf_p95": 0.2889,
      "dropout_samples": 0.0,
      "wer": 0.0,
      "transcript": "I can't believe you did this. I'm so sorry I didn't mean to hurt you. This is amazing, thank you so much!"
     },
     {
-     "wall_s": 16.09864198899959,
-     "cpu_s": 36.257070999999996,
-     "peak_rss_mb": 2242.61328125,
+     "wall_s": 18.283223808999537,
+     "cpu_s": 36.029956999999996,
+     "peak_rss_mb": 2243.859375,
      "gpu_mem_mb": 0.0,
-     "load_1m": 1.94,
-     "gpu_temp_c": 53.0,
+     "load_1m": 2.17,
+     "gpu_temp_c": 51.0,
      "gpu_sm_mhz": 180.0,
      "audio_s": 9.707619047619048,
      "rows": {
@@ -548,26 +488,158 @@
        "count": 3
       },
       "Emotion fusion": {
-       "p50": 109.567,
-       "p95": 130.047,
+       "p50": 63.999,
+       "p95": 84.991,
        "target": 40.0,
        "count": 3
       },
       "ASR final decode": {
-       "p50": 133.119,
-       "p95": 161.791,
+       "p50": 157.695,
+       "p95": 227.322,
        "target": 220.0,
        "count": 3
       },
       "Emotion state": {
-       "p50": 35.327,
-       "p95": 36.351,
+       "p50": 0.743,
+       "p95": 17.524,
        "target": 10.0,
        "count": 3
       },
       "Translation, final pass": {
-       "p50": 239.615,
-       "p95": 330.182,
+       "p50": 231.423,
+       "p95": 306.627,
+       "target": 120.0,
+       "count": 3
+      },
+      "Emotion controller": {
+       "p50": 0.01,
+       "p95": 0.011,
+       "target": 5.0,
+       "count": 3
+      },
+      "TTS first chunk": {
+       "p50": 266.239,
+       "p95": 290.011,
+       "target": 160.0,
+       "count": 3
+      },
+      "Playout buffer": {
+       "p50": 2.975,
+       "p95": 339.967,
+       "target": 60.0,
+       "count": 3
+      }
+     },
+     "end_to_end_p50_ms": 925.695,
+     "end_to_end_p95_ms": 1064.959,
+     "asr_rtf_p95": 0.3027,
+     "dropout_samples": 0.0,
+     "wer": 0.0,
+     "transcript": "I can't believe you did this. I'm so sorry I didn't mean to hurt you. This is amazing, thank you so much!"
+    },
+    {
+     "wall_s": 16.337146746000144,
+     "cpu_s": 36.218137,
+     "peak_rss_mb": 2247.3828125,
+     "gpu_mem_mb": 0.0,
+     "load_1m": 2.14,
+     "gpu_temp_c": 53.0,
+     "gpu_sm_mhz": 705.0,
+     "audio_s": 9.707619047619048,
+     "rows": {
+      "VAD endpoint hangover": {
+       "p50": 178.175,
+       "p95": 178.175,
+       "target": 160.0,
+       "count": 3
+      },
+      "Emotion fusion": {
+       "p50": 62.975,
+       "p95": 98.838,
+       "target": 40.0,
+       "count": 3
+      },
+      "ASR final decode": {
+       "p50": 145.407,
+       "p95": 222.008,
+       "target": 220.0,
+       "count": 3
+      },
+      "Emotion state": {
+       "p50": 0.919,
+       "p95": 28.927,
+       "target": 10.0,
+       "count": 3
+      },
+      "Translation, final pass": {
+       "p50": 243.711,
+       "p95": 299.007,
+       "target": 120.0,
+       "count": 3
+      },
+      "Emotion controller": {
+       "p50": 0.009,
+       "p95": 0.01,
+       "target": 5.0,
+       "count": 3
+      },
+      "TTS first chunk": {
+       "p50": 290.815,
+       "p95": 298.983,
+       "target": 160.0,
+       "count": 3
+      },
+      "Playout buffer": {
+       "p50": 0.0,
+       "p95": 315.391,
+       "target": 60.0,
+       "count": 3
+      }
+     },
+     "end_to_end_p50_ms": 942.079,
+     "end_to_end_p95_ms": 1093.168,
+     "asr_rtf_p95": 0.2783,
+     "dropout_samples": 0.0,
+     "wer": 0.0,
+     "transcript": "I can't believe you did this. I'm so sorry I didn't mean to hurt you. This is amazing, thank you so much!"
+    },
+    {
+     "wall_s": 16.09404555800029,
+     "cpu_s": 36.367631,
+     "peak_rss_mb": 2257.78125,
+     "gpu_mem_mb": 0.0,
+     "load_1m": 2.57,
+     "gpu_temp_c": 53.0,
+     "gpu_sm_mhz": 1500.0,
+     "audio_s": 9.707619047619048,
+     "rows": {
+      "VAD endpoint hangover": {
+       "p50": 178.175,
+       "p95": 178.175,
+       "target": 160.0,
+       "count": 3
+      },
+      "Emotion fusion": {
+       "p50": 70.655,
+       "p95": 99.327,
+       "target": 40.0,
+       "count": 3
+      },
+      "ASR final decode": {
+       "p50": 145.407,
+       "p95": 227.327,
+       "target": 220.0,
+       "count": 3
+      },
+      "Emotion state": {
+       "p50": 0.499,
+       "p95": 23.774,
+       "target": 10.0,
+       "count": 3
+      },
+      "Translation, final pass": {
+       "p50": 255.999,
+       "p95": 296.235,
        "target": 120.0,
        "count": 3
       },
@@ -579,32 +651,32 @@
       },
       "TTS first chunk": {
        "p50": 282.623,
-       "p95": 295.641,
+       "p95": 297.387,
        "target": 160.0,
        "count": 3
       },
       "Playout buffer": {
-       "p50": 1.327,
-       "p95": 355.993,
+       "p50": 4.671,
+       "p95": 280.863,
        "target": 60.0,
        "count": 3
       }
      },
-     "end_to_end_p50_ms": 991.231,
-     "end_to_end_p95_ms": 1130.495,
-     "asr_rtf_p95": 0.2847,
+     "end_to_end_p50_ms": 942.079,
+     "end_to_end_p95_ms": 1097.727,
+     "asr_rtf_p95": 0.2838,
      "dropout_samples": 0.0,
      "wer": 0.0,
      "transcript": "I can't believe you did this. I'm so sorry I didn't mean to hurt you. This is amazing, thank you so much!"
     },
     {
-     "wall_s": 16.2129115630014,
-     "cpu_s": 36.823376,
-     "peak_rss_mb": 2262.765625,
+     "wall_s": 16.57269861900022,
+     "cpu_s": 36.166395,
+     "peak_rss_mb": 2243.70703125,
      "gpu_mem_mb": 0.0,
-     "load_1m": 2.23,
-     "gpu_temp_c": 53.0,
-     "gpu_sm_mhz": 180.0,
+     "load_1m": 2.39,
+     "gpu_temp_c": 54.0,
+     "gpu_sm_mhz": 1500.0,
      "audio_s": 9.707619047619048,
      "rows": {
       "VAD endpoint hangover": {
@@ -614,117 +686,51 @@
        "count": 3
       },
       "Emotion fusion": {
-       "p50": 66.559,
-       "p95": 94.794,
+       "p50": 89.087,
+       "p95": 91.135,
        "target": 40.0,
        "count": 3
       },
       "ASR final decode": {
-       "p50": 161.791,
-       "p95": 251.592,
+       "p50": 157.695,
+       "p95": 223.231,
        "target": 220.0,
        "count": 3
       },
       "Emotion state": {
-       "p50": 0.999,
-       "p95": 14.207,
+       "p50": 0.791,
+       "p95": 19.199,
        "target": 10.0,
        "count": 3
       },
       "Translation, final pass": {
-       "p50": 239.615,
-       "p95": 323.099,
+       "p50": 235.519,
+       "p95": 306.255,
        "target": 120.0,
        "count": 3
       },
       "Emotion controller": {
        "p50": 0.01,
-       "p95": 0.02,
+       "p95": 0.018,
        "target": 5.0,
        "count": 3
       },
       "TTS first chunk": {
        "p50": 266.239,
-       "p95": 279.695,
+       "p95": 280.414,
        "target": 160.0,
        "count": 3
       },
       "Playout buffer": {
-       "p50": 4.671,
-       "p95": 339.006,
+       "p50": 0.0,
+       "p95": 344.546,
        "target": 60.0,
        "count": 3
       }
      },
-     "end_to_end_p50_ms": 958.463,
-     "end_to_end_p95_ms": 1097.707,
-     "asr_rtf_p95": 0.3461,
-     "dropout_samples": 0.0,
-     "wer": 0.0,
-     "transcript": "I can't believe you did this. I'm so sorry I didn't mean to hurt you. This is amazing, thank you so much!"
-    },
-    {
-     "wall_s": 16.08829724699899,
-     "cpu_s": 36.438120999999995,
-     "peak_rss_mb": 2270.72265625,
-     "gpu_mem_mb": 0.0,
-     "load_1m": 2.08,
-     "gpu_temp_c": 53.0,
-     "gpu_sm_mhz": 180.0,
-     "audio_s": 9.707619047619048,
-     "rows": {
-      "VAD endpoint hangover": {
-       "p50": 178.175,
-       "p95": 178.175,
-       "target": 160.0,
-       "count": 3
-      },
-      "Emotion fusion": {
-       "p50": 66.559,
-       "p95": 93.183,
-       "target": 40.0,
-       "count": 3
-      },
-      "ASR final decode": {
-       "p50": 141.311,
-       "p95": 160.998,
-       "target": 220.0,
-       "count": 3
-      },
-      "Emotion state": {
-       "p50": 0.855,
-       "p95": 19.534,
-       "target": 10.0,
-       "count": 3
-      },
-      "Translation, final pass": {
-       "p50": 243.711,
-       "p95": 315.391,
-       "target": 120.0,
-       "count": 3
-      },
-      "Emotion controller": {
-       "p50": 0.011,
-       "p95": 0.022,
-       "target": 5.0,
-       "count": 3
-      },
-      "TTS first chunk": {
-       "p50": 282.623,
-       "p95": 290.815,
-       "target": 160.0,
-       "count": 3
-      },
-      "Playout buffer": {
-       "p50": 4.671,
-       "p95": 348.159,
-       "target": 60.0,
-       "count": 3
-      }
-     },
-     "end_to_end_p50_ms": 974.847,
-     "end_to_end_p95_ms": 1126.85,
-     "asr_rtf_p95": 0.2961,
+     "end_to_end_p50_ms": 942.079,
+     "end_to_end_p95_ms": 1097.727,
+     "asr_rtf_p95": 0.2911,
      "dropout_samples": 0.0,
      "wer": 0.0,
      "transcript": "I can't believe you did this. I'm so sorry I didn't mean to hurt you. This is amazing, thank you so much!"
@@ -734,343 +740,343 @@
   "auto": {
    "jfk": [
     {
-     "wall_s": 16.804290902000503,
-     "cpu_s": 6.08966,
-     "peak_rss_mb": 1974.7890625,
-     "gpu_mem_mb": 2961.0,
-     "load_1m": 1.86,
-     "gpu_temp_c": 52.0,
-     "gpu_sm_mhz": 180.0,
-     "audio_s": 11.0,
-     "rows": {
-      "VAD endpoint hangover": {
-       "p50": 165.887,
-       "p95": 172.338,
-       "target": 160.0,
-       "count": 4
-      },
-      "Emotion fusion": {
-       "p50": 18.175,
-       "p95": 57.56,
-       "target": 40.0,
-       "count": 4
-      },
-      "ASR final decode": {
-       "p50": 0.427,
-       "p95": 40.447,
-       "target": 220.0,
-       "count": 4
-      },
-      "Emotion state": {
-       "p50": 0.181,
-       "p95": 4.108,
-       "target": 10.0,
-       "count": 4
-      },
-      "Translation, final pass": {
-       "p50": 54.783,
-       "p95": 82.943,
-       "target": 120.0,
-       "count": 4
-      },
-      "Emotion controller": {
-       "p50": 0.009,
-       "p95": 0.019,
-       "target": 5.0,
-       "count": 4
-      },
-      "TTS first chunk": {
-       "p50": 52.735,
-       "p95": 89.087,
-       "target": 160.0,
-       "count": 4
-      },
-      "Playout buffer": {
-       "p50": 0.0,
-       "p95": 1.704,
-       "target": 60.0,
-       "count": 4
-      }
-     },
-     "end_to_end_p50_ms": 323.583,
-     "end_to_end_p95_ms": 347.368,
-     "asr_rtf_p95": 0.0663,
-     "dropout_samples": 0.0,
-     "wer": 0.0,
-     "transcript": "And so my fellow Americans. ASK NOT! what your country can do for you! Ask what you can do for your country."
-    },
-    {
-     "wall_s": 16.963119545000154,
-     "cpu_s": 5.994042,
-     "peak_rss_mb": 1985.9140625,
-     "gpu_mem_mb": 2961.0,
-     "load_1m": 1.59,
+     "wall_s": 16.62478416599879,
+     "cpu_s": 6.295408999999999,
+     "peak_rss_mb": 2017.99609375,
+     "gpu_mem_mb": 3224.0,
+     "load_1m": 1.99,
      "gpu_temp_c": 51.0,
      "gpu_sm_mhz": 180.0,
      "audio_s": 11.0,
      "rows": {
       "VAD endpoint hangover": {
        "p50": 165.887,
-       "p95": 172.348,
-       "target": 160.0,
-       "count": 4
-      },
-      "Emotion fusion": {
-       "p50": 17.663,
-       "p95": 52.472,
-       "target": 40.0,
-       "count": 4
-      },
-      "ASR final decode": {
-       "p50": 0.379,
-       "p95": 44.532,
-       "target": 220.0,
-       "count": 4
-      },
-      "Emotion state": {
-       "p50": 0.387,
-       "p95": 3.807,
-       "target": 10.0,
-       "count": 4
-      },
-      "Translation, final pass": {
-       "p50": 55.807,
-       "p95": 87.001,
-       "target": 120.0,
-       "count": 4
-      },
-      "Emotion controller": {
-       "p50": 0.008,
-       "p95": 0.01,
-       "target": 5.0,
-       "count": 4
-      },
-      "TTS first chunk": {
-       "p50": 52.735,
-       "p95": 76.799,
-       "target": 160.0,
-       "count": 4
-      },
-      "Playout buffer": {
-       "p50": 0.0,
-       "p95": 4.159,
-       "target": 60.0,
-       "count": 4
-      }
-     },
-     "end_to_end_p50_ms": 315.391,
-     "end_to_end_p95_ms": 347.395,
-     "asr_rtf_p95": 0.0743,
-     "dropout_samples": 0.0,
-     "wer": 0.0,
-     "transcript": "And so my fellow Americans. ASK NOT! what your country can do for you! Ask what you can do for your country."
-    },
-    {
-     "wall_s": 16.735900177000076,
-     "cpu_s": 6.051835,
-     "peak_rss_mb": 1975.03125,
-     "gpu_mem_mb": 2953.0,
-     "load_1m": 1.23,
-     "gpu_temp_c": 50.0,
-     "gpu_sm_mhz": 172.0,
-     "audio_s": 11.0,
-     "rows": {
-      "VAD endpoint hangover": {
-       "p50": 165.887,
-       "p95": 172.325,
-       "target": 160.0,
-       "count": 4
-      },
-      "Emotion fusion": {
-       "p50": 18.175,
-       "p95": 53.759,
-       "target": 40.0,
-       "count": 4
-      },
-      "ASR final decode": {
-       "p50": 0.451,
-       "p95": 56.608,
-       "target": 220.0,
-       "count": 4
-      },
-      "Emotion state": {
-       "p50": 0.459,
-       "p95": 60.927,
-       "target": 10.0,
-       "count": 4
-      },
-      "Translation, final pass": {
-       "p50": 48.639,
-       "p95": 87.039,
-       "target": 120.0,
-       "count": 4
-      },
-      "Emotion controller": {
-       "p50": 0.008,
-       "p95": 0.01,
-       "target": 5.0,
-       "count": 4
-      },
-      "TTS first chunk": {
-       "p50": 52.092,
-       "p95": 84.872,
-       "target": 160.0,
-       "count": 4
-      },
-      "Playout buffer": {
-       "p50": 0.0,
-       "p95": 5.014,
-       "target": 60.0,
-       "count": 4
-      }
-     },
-     "end_to_end_p50_ms": 315.391,
-     "end_to_end_p95_ms": 387.219,
-     "asr_rtf_p95": 0.0679,
-     "dropout_samples": 0.0,
-     "wer": 0.0,
-     "transcript": "And so my fellow Americans. ASK NOT! what your country can do for you! Ask what you can do for your country."
-    },
-    {
-     "wall_s": 17.01209918099994,
-     "cpu_s": 6.008555,
-     "peak_rss_mb": 1979.33203125,
-     "gpu_mem_mb": 2955.0,
-     "load_1m": 0.95,
-     "gpu_temp_c": 50.0,
-     "gpu_sm_mhz": 180.0,
-     "audio_s": 11.0,
-     "rows": {
-      "VAD endpoint hangover": {
-       "p50": 165.887,
-       "p95": 172.356,
+       "p95": 172.594,
        "target": 160.0,
        "count": 4
       },
       "Emotion fusion": {
        "p50": 19.199,
-       "p95": 49.663,
+       "p95": 65.023,
        "target": 40.0,
        "count": 4
       },
       "ASR final decode": {
-       "p50": 0.149,
-       "p95": 39.311,
+       "p50": 10.111,
+       "p95": 105.471,
        "target": 220.0,
        "count": 4
       },
       "Emotion state": {
-       "p50": 0.583,
+       "p50": 0.967,
        "p95": 3.231,
        "target": 10.0,
        "count": 4
       },
       "Translation, final pass": {
-       "p50": 56.831,
-       "p95": 84.991,
+       "p50": 57.855,
+       "p95": 78.847,
        "target": 120.0,
        "count": 4
       },
       "Emotion controller": {
        "p50": 0.008,
-       "p95": 0.01,
+       "p95": 0.012,
        "target": 5.0,
        "count": 4
       },
       "TTS first chunk": {
-       "p50": 55.807,
-       "p95": 74.751,
+       "p50": 51.711,
+       "p95": 84.991,
+       "target": 160.0,
+       "count": 4
+      },
+      "Playout buffer": {
+       "p50": 2.271,
+       "p95": 4.488,
+       "target": 60.0,
+       "count": 4
+      }
+     },
+     "end_to_end_p50_ms": 323.583,
+     "end_to_end_p95_ms": 405.503,
+     "asr_rtf_p95": 0.1135,
+     "dropout_samples": 0.0,
+     "wer": 0.0,
+     "transcript": "And so my fellow Americans. Ask not! what your country can do for you. Ask what you can do for your country."
+    },
+    {
+     "wall_s": 16.81788343900007,
+     "cpu_s": 6.437405,
+     "peak_rss_mb": 1976.25390625,
+     "gpu_mem_mb": 3742.0,
+     "load_1m": 1.7,
+     "gpu_temp_c": 51.0,
+     "gpu_sm_mhz": 180.0,
+     "audio_s": 11.0,
+     "rows": {
+      "VAD endpoint hangover": {
+       "p50": 165.887,
+       "p95": 172.32,
+       "target": 160.0,
+       "count": 4
+      },
+      "Emotion fusion": {
+       "p50": 19.711,
+       "p95": 51.37,
+       "target": 40.0,
+       "count": 4
+      },
+      "ASR final decode": {
+       "p50": 8.575,
+       "p95": 92.825,
+       "target": 220.0,
+       "count": 4
+      },
+      "Emotion state": {
+       "p50": 0.483,
+       "p95": 3.526,
+       "target": 10.0,
+       "count": 4
+      },
+      "Translation, final pass": {
+       "p50": 58.879,
+       "p95": 84.129,
+       "target": 120.0,
+       "count": 4
+      },
+      "Emotion controller": {
+       "p50": 0.008,
+       "p95": 0.012,
+       "target": 5.0,
+       "count": 4
+      },
+      "TTS first chunk": {
+       "p50": 54.783,
+       "p95": 80.895,
        "target": 160.0,
        "count": 4
       },
       "Playout buffer": {
        "p50": 0.0,
-       "p95": 3.743,
+       "p95": 2.194,
        "target": 60.0,
        "count": 4
       }
      },
-     "end_to_end_p50_ms": 307.199,
-     "end_to_end_p95_ms": 347.494,
-     "asr_rtf_p95": 0.0657,
+     "end_to_end_p50_ms": 323.583,
+     "end_to_end_p95_ms": 377.33,
+     "asr_rtf_p95": 0.1121,
      "dropout_samples": 0.0,
      "wer": 0.0,
-     "transcript": "And so my fellow Americans. ASK NOT! what your country can do for you! Ask what you can do for your country."
+     "transcript": "And so my fellow Americans. Ask not! what your country can do for you. Ask what you can do for your country."
     },
     {
-     "wall_s": 17.634187318999466,
-     "cpu_s": 5.862503,
-     "peak_rss_mb": 2019.4375,
-     "gpu_mem_mb": 2951.0,
-     "load_1m": 0.74,
+     "wall_s": 16.66361380499984,
+     "cpu_s": 6.222082,
+     "peak_rss_mb": 2018.6796875,
+     "gpu_mem_mb": 3214.0,
+     "load_1m": 1.49,
      "gpu_temp_c": 50.0,
      "gpu_sm_mhz": 180.0,
      "audio_s": 11.0,
      "rows": {
       "VAD endpoint hangover": {
        "p50": 165.887,
-       "p95": 172.37,
+       "p95": 172.374,
        "target": 160.0,
        "count": 4
       },
       "Emotion fusion": {
-       "p50": 18.175,
-       "p95": 50.687,
+       "p50": 19.711,
+       "p95": 60.927,
        "target": 40.0,
        "count": 4
       },
       "ASR final decode": {
-       "p50": 0.355,
-       "p95": 43.272,
+       "p50": 5.567,
+       "p95": 109.009,
        "target": 220.0,
        "count": 4
       },
       "Emotion state": {
-       "p50": 0.491,
-       "p95": 4.25,
+       "p50": 0.727,
+       "p95": 3.551,
        "target": 10.0,
        "count": 4
       },
       "Translation, final pass": {
-       "p50": 56.831,
-       "p95": 87.039,
+       "p50": 55.807,
+       "p95": 78.598,
        "target": 120.0,
        "count": 4
       },
       "Emotion controller": {
        "p50": 0.008,
-       "p95": 0.018,
+       "p95": 0.012,
        "target": 5.0,
        "count": 4
       },
       "TTS first chunk": {
        "p50": 52.735,
-       "p95": 88.168,
+       "p95": 86.709,
        "target": 160.0,
        "count": 4
       },
       "Playout buffer": {
-       "p50": 0.0,
-       "p95": 2.96,
+       "p50": 2.335,
+       "p95": 4.671,
        "target": 60.0,
        "count": 4
       }
      },
      "end_to_end_p50_ms": 323.583,
-     "end_to_end_p95_ms": 347.385,
-     "asr_rtf_p95": 0.0688,
+     "end_to_end_p95_ms": 405.503,
+     "asr_rtf_p95": 0.1135,
      "dropout_samples": 0.0,
      "wer": 0.0,
-     "transcript": "And so my fellow Americans. ASK NOT! what your country can do for you! Ask what you can do for your country."
+     "transcript": "And so my fellow Americans. Ask not! what your country can do for you. Ask what you can do for your country."
+    },
+    {
+     "wall_s": 16.676575419000073,
+     "cpu_s": 6.371024,
+     "peak_rss_mb": 2018.9453125,
+     "gpu_mem_mb": 3232.0,
+     "load_1m": 1.23,
+     "gpu_temp_c": 50.0,
+     "gpu_sm_mhz": 180.0,
+     "audio_s": 11.0,
+     "rows": {
+      "VAD endpoint hangover": {
+       "p50": 165.887,
+       "p95": 173.562,
+       "target": 160.0,
+       "count": 4
+      },
+      "Emotion fusion": {
+       "p50": 23.295,
+       "p95": 52.297,
+       "target": 40.0,
+       "count": 4
+      },
+      "ASR final decode": {
+       "p50": 11.391,
+       "p95": 95.231,
+       "target": 220.0,
+       "count": 4
+      },
+      "Emotion state": {
+       "p50": 1.071,
+       "p95": 3.679,
+       "target": 10.0,
+       "count": 4
+      },
+      "Translation, final pass": {
+       "p50": 57.855,
+       "p95": 84.192,
+       "target": 120.0,
+       "count": 4
+      },
+      "Emotion controller": {
+       "p50": 0.008,
+       "p95": 0.009,
+       "target": 5.0,
+       "count": 4
+      },
+      "TTS first chunk": {
+       "p50": 53.759,
+       "p95": 87.039,
+       "target": 160.0,
+       "count": 4
+      },
+      "Playout buffer": {
+       "p50": 0.0,
+       "p95": 4.868,
+       "target": 60.0,
+       "count": 4
+      }
+     },
+     "end_to_end_p50_ms": 331.775,
+     "end_to_end_p95_ms": 377.485,
+     "asr_rtf_p95": 0.1092,
+     "dropout_samples": 0.0,
+     "wer": 0.0,
+     "transcript": "And so my fellow Americans. Ask not! what your country can do for you. Ask what you can do for your country."
+    },
+    {
+     "wall_s": 16.731127950999507,
+     "cpu_s": 6.349932,
+     "peak_rss_mb": 1971.7265625,
+     "gpu_mem_mb": 3742.0,
+     "load_1m": 1.1,
+     "gpu_temp_c": 50.0,
+     "gpu_sm_mhz": 180.0,
+     "audio_s": 11.0,
+     "rows": {
+      "VAD endpoint hangover": {
+       "p50": 165.887,
+       "p95": 172.307,
+       "target": 160.0,
+       "count": 4
+      },
+      "Emotion fusion": {
+       "p50": 19.711,
+       "p95": 51.711,
+       "target": 40.0,
+       "count": 4
+      },
+      "ASR final decode": {
+       "p50": 5.183,
+       "p95": 93.183,
+       "target": 220.0,
+       "count": 4
+      },
+      "Emotion state": {
+       "p50": 0.775,
+       "p95": 3.679,
+       "target": 10.0,
+       "count": 4
+      },
+      "Translation, final pass": {
+       "p50": 56.831,
+       "p95": 78.179,
+       "target": 120.0,
+       "count": 4
+      },
+      "Emotion controller": {
+       "p50": 0.008,
+       "p95": 0.013,
+       "target": 5.0,
+       "count": 4
+      },
+      "TTS first chunk": {
+       "p50": 54.783,
+       "p95": 84.991,
+       "target": 160.0,
+       "count": 4
+      },
+      "Playout buffer": {
+       "p50": 0.217,
+       "p95": 3.999,
+       "target": 60.0,
+       "count": 4
+      }
+     },
+     "end_to_end_p50_ms": 323.583,
+     "end_to_end_p95_ms": 387.253,
+     "asr_rtf_p95": 0.119,
+     "dropout_samples": 0.0,
+     "wer": 0.0,
+     "transcript": "And so my fellow Americans. Ask not! what your country can do for you. Ask what you can do for your country."
     }
    ],
    "sentences": [
     {
-     "wall_s": 15.021778256999823,
-     "cpu_s": 5.4480129999999996,
-     "peak_rss_mb": 2058.6171875,
-     "gpu_mem_mb": 2949.0,
-     "load_1m": 0.8,
+     "wall_s": 14.750739691999115,
+     "cpu_s": 5.483523999999999,
+     "peak_rss_mb": 2019.23828125,
+     "gpu_mem_mb": 3110.0,
+     "load_1m": 0.99,
      "gpu_temp_c": 50.0,
      "gpu_sm_mhz": 180.0,
      "audio_s": 9.707619047619048,
@@ -1082,26 +1088,26 @@
        "count": 3
       },
       "Emotion fusion": {
-       "p50": 18.175,
-       "p95": 27.903,
+       "p50": 23.295,
+       "p95": 27.391,
        "target": 40.0,
        "count": 3
       },
       "ASR final decode": {
-       "p50": 4.287,
-       "p95": 6.328,
+       "p50": 33.279,
+       "p95": 34.303,
        "target": 220.0,
        "count": 3
       },
       "Emotion state": {
-       "p50": 0.283,
-       "p95": 0.33,
+       "p50": 0.459,
+       "p95": 0.498,
        "target": 10.0,
        "count": 3
       },
       "Translation, final pass": {
-       "p50": 70.655,
-       "p95": 92.363,
+       "p50": 68.607,
+       "p95": 89.087,
        "target": 120.0,
        "count": 3
       },
@@ -1112,98 +1118,98 @@
        "count": 3
       },
       "TTS first chunk": {
-       "p50": 53.759,
-       "p95": 92.921,
+       "p50": 51.711,
+       "p95": 82.346,
        "target": 160.0,
        "count": 3
       },
       "Playout buffer": {
-       "p50": 0.519,
-       "p95": 307.199,
+       "p50": 0.0,
+       "p95": 339.967,
        "target": 60.0,
        "count": 3
       }
      },
-     "end_to_end_p50_ms": 364.543,
-     "end_to_end_p95_ms": 629.6,
-     "asr_rtf_p95": 0.0515,
+     "end_to_end_p50_ms": 356.351,
+     "end_to_end_p95_ms": 647.167,
+     "asr_rtf_p95": 0.0754,
      "dropout_samples": 0.0,
      "wer": 0.0,
-     "transcript": "I can't believe you did this. I'm so sorry I didn't mean to hurt you. This is amazing, thank you so much!"
+     "transcript": "I can't believe you did this. I'm so sorry I didn't mean to hurt you. This is amazing thank you so much."
     },
     {
-     "wall_s": 15.033012177000273,
-     "cpu_s": 5.427582,
-     "peak_rss_mb": 2021.1328125,
-     "gpu_mem_mb": 2975.0,
-     "load_1m": 0.63,
-     "gpu_temp_c": 50.0,
+     "wall_s": 14.892983735000598,
+     "cpu_s": 5.590035,
+     "peak_rss_mb": 2056.14453125,
+     "gpu_mem_mb": 3104.0,
+     "load_1m": 0.99,
+     "gpu_temp_c": 49.0,
      "gpu_sm_mhz": 180.0,
      "audio_s": 9.707619047619048,
      "rows": {
       "VAD endpoint hangover": {
        "p50": 178.175,
-       "p95": 178.175,
+       "p95": 189.532,
        "target": 160.0,
        "count": 3
       },
       "Emotion fusion": {
-       "p50": 18.175,
-       "p95": 18.96,
+       "p50": 25.343,
+       "p95": 25.698,
        "target": 40.0,
        "count": 3
       },
       "ASR final decode": {
-       "p50": 3.999,
-       "p95": 5.897,
+       "p50": 31.999,
+       "p95": 32.511,
        "target": 220.0,
        "count": 3
       },
       "Emotion state": {
-       "p50": 0.379,
-       "p95": 0.519,
+       "p50": 0.631,
+       "p95": 0.759,
        "target": 10.0,
        "count": 3
       },
       "Translation, final pass": {
-       "p50": 67.003,
-       "p95": 88.816,
+       "p50": 66.559,
+       "p95": 84.365,
        "target": 120.0,
        "count": 3
       },
       "Emotion controller": {
-       "p50": 0.01,
-       "p95": 0.011,
+       "p50": 0.007,
+       "p95": 0.009,
        "target": 5.0,
        "count": 3
       },
       "TTS first chunk": {
-       "p50": 53.759,
-       "p95": 87.039,
+       "p50": 52.735,
+       "p95": 84.35,
        "target": 160.0,
        "count": 3
       },
       "Playout buffer": {
-       "p50": 2.847,
-       "p95": 307.199,
+       "p50": 0.0,
+       "p95": 328.691,
        "target": 60.0,
        "count": 3
       }
      },
-     "end_to_end_p50_ms": 348.159,
-     "end_to_end_p95_ms": 628.378,
-     "asr_rtf_p95": 0.0507,
+     "end_to_end_p50_ms": 356.351,
+     "end_to_end_p95_ms": 647.167,
+     "asr_rtf_p95": 0.071,
      "dropout_samples": 0.0,
      "wer": 0.0,
-     "transcript": "I can't believe you did this. I'm so sorry I didn't mean to hurt you. This is amazing, thank you so much!"
+     "transcript": "I can't believe you did this. I'm so sorry I didn't mean to hurt you. This is amazing thank you so much."
     },
     {
-     "wall_s": 14.957006557000568,
-     "cpu_s": 5.369414,
-     "peak_rss_mb": 1986.1953125,
-     "gpu_mem_mb": 2953.0,
-     "load_1m": 0.64,
-     "gpu_temp_c": 50.0,
+     "wall_s": 14.781367565999972,
+     "cpu_s": 5.424248,
+     "peak_rss_mb": 2019.0703125,
+     "gpu_mem_mb": 3104.0,
+     "load_1m": 0.92,
+     "gpu_temp_c": 49.0,
      "gpu_sm_mhz": 180.0,
      "audio_s": 9.707619047619048,
      "rows": {
@@ -1214,26 +1220,26 @@
        "count": 3
       },
       "Emotion fusion": {
-       "p50": 18.687,
-       "p95": 19.013,
+       "p50": 26.367,
+       "p95": 26.879,
        "target": 40.0,
        "count": 3
       },
       "ASR final decode": {
-       "p50": 0.161,
-       "p95": 6.463,
+       "p50": 33.279,
+       "p95": 40.407,
        "target": 220.0,
        "count": 3
       },
       "Emotion state": {
-       "p50": 0.467,
-       "p95": 0.513,
+       "p50": 0.137,
+       "p95": 0.823,
        "target": 10.0,
        "count": 3
       },
       "Translation, final pass": {
-       "p50": 68.607,
-       "p95": 92.509,
+       "p50": 66.559,
+       "p95": 91.135,
        "target": 120.0,
        "count": 3
       },
@@ -1244,98 +1250,98 @@
        "count": 3
       },
       "TTS first chunk": {
+       "p50": 50.687,
+       "p95": 86.436,
+       "target": 160.0,
+       "count": 3
+      },
+      "Playout buffer": {
+       "p50": 2.031,
+       "p95": 360.633,
+       "target": 60.0,
+       "count": 3
+      }
+     },
+     "end_to_end_p50_ms": 364.543,
+     "end_to_end_p95_ms": 661.435,
+     "asr_rtf_p95": 0.0743,
+     "dropout_samples": 0.0,
+     "wer": 0.0,
+     "transcript": "I can't believe you did this. I'm so sorry I didn't mean to hurt you. This is amazing thank you so much."
+    },
+    {
+     "wall_s": 14.81235264300085,
+     "cpu_s": 5.396917999999999,
+     "peak_rss_mb": 2019.359375,
+     "gpu_mem_mb": 3110.0,
+     "load_1m": 0.95,
+     "gpu_temp_c": 49.0,
+     "gpu_sm_mhz": 180.0,
+     "audio_s": 9.707619047619048,
+     "rows": {
+      "VAD endpoint hangover": {
+       "p50": 178.175,
+       "p95": 178.175,
+       "target": 160.0,
+       "count": 3
+      },
+      "Emotion fusion": {
+       "p50": 23.295,
+       "p95": 25.855,
+       "target": 40.0,
+       "count": 3
+      },
+      "ASR final decode": {
+       "p50": 26.367,
+       "p95": 37.375,
+       "target": 220.0,
+       "count": 3
+      },
+      "Emotion state": {
+       "p50": 0.499,
+       "p95": 0.599,
+       "target": 10.0,
+       "count": 3
+      },
+      "Translation, final pass": {
+       "p50": 68.607,
+       "p95": 87.039,
+       "target": 120.0,
+       "count": 3
+      },
+      "Emotion controller": {
+       "p50": 0.011,
+       "p95": 0.014,
+       "target": 5.0,
+       "count": 3
+      },
+      "TTS first chunk": {
        "p50": 52.735,
-       "p95": 86.073,
+       "p95": 82.943,
        "target": 160.0,
        "count": 3
       },
       "Playout buffer": {
        "p50": 0.0,
-       "p95": 313.579,
-       "target": 60.0,
-       "count": 3
-      }
-     },
-     "end_to_end_p50_ms": 348.159,
-     "end_to_end_p95_ms": 630.783,
-     "asr_rtf_p95": 0.0519,
-     "dropout_samples": 0.0,
-     "wer": 0.0,
-     "transcript": "I can't believe you did this. I'm so sorry I didn't mean to hurt you. This is amazing, thank you so much!"
-    },
-    {
-     "wall_s": 14.828254754000227,
-     "cpu_s": 5.277191,
-     "peak_rss_mb": 1976.40234375,
-     "gpu_mem_mb": 3479.0,
-     "load_1m": 0.79,
-     "gpu_temp_c": 50.0,
-     "gpu_sm_mhz": 180.0,
-     "audio_s": 9.707619047619048,
-     "rows": {
-      "VAD endpoint hangover": {
-       "p50": 178.175,
-       "p95": 178.175,
-       "target": 160.0,
-       "count": 3
-      },
-      "Emotion fusion": {
-       "p50": 17.151,
-       "p95": 18.687,
-       "target": 40.0,
-       "count": 3
-      },
-      "ASR final decode": {
-       "p50": 1.807,
-       "p95": 3.66,
-       "target": 220.0,
-       "count": 3
-      },
-      "Emotion state": {
-       "p50": 0.291,
-       "p95": 0.551,
-       "target": 10.0,
-       "count": 3
-      },
-      "Translation, final pass": {
-       "p50": 72.703,
-       "p95": 97.212,
-       "target": 120.0,
-       "count": 3
-      },
-      "Emotion controller": {
-       "p50": 0.01,
-       "p95": 0.011,
-       "target": 5.0,
-       "count": 3
-      },
-      "TTS first chunk": {
-       "p50": 54.783,
-       "p95": 74.751,
-       "target": 160.0,
-       "count": 3
-      },
-      "Playout buffer": {
-       "p50": 4.543,
-       "p95": 321.736,
+       "p95": 348.159,
        "target": 60.0,
        "count": 3
       }
      },
      "end_to_end_p50_ms": 356.351,
-     "end_to_end_p95_ms": 641.632,
-     "asr_rtf_p95": 0.0506,
+     "end_to_end_p95_ms": 647.167,
+     "asr_rtf_p95": 0.0711,
      "dropout_samples": 0.0,
      "wer": 0.0,
-     "transcript": "I can't believe you did this. I'm so sorry I didn't mean to hurt you. This is amazing, thank you so much!"
+     "transcript": "I can't believe you did this. I'm so sorry I didn't mean to hurt you. This is amazing thank you so much."
     },
     {
-     "wall_s": 14.904756482999801,
-     "cpu_s": 5.263591,
-     "peak_rss_mb": 2021.609375,
-     "gpu_mem_mb": 2969.0,
-     "load_1m": 0.62,
-     "gpu_temp_c": 50.0,
+     "wall_s": 14.85489673200027,
+     "cpu_s": 5.529337,
+     "peak_rss_mb": 2018.36328125,
+     "gpu_mem_mb": 3116.0,
+     "load_1m": 0.81,
+     "gpu_temp_c": 49.0,
      "gpu_sm_mhz": 180.0,
      "audio_s": 9.707619047619048,
      "rows": {
@@ -1346,54 +1352,54 @@
        "count": 3
       },
       "Emotion fusion": {
-       "p50": 19.199,
-       "p95": 19.711,
+       "p50": 23.807,
+       "p95": 24.319,
        "target": 40.0,
        "count": 3
       },
       "ASR final decode": {
-       "p50": 1.135,
-       "p95": 7.231,
+       "p50": 30.975,
+       "p95": 34.293,
        "target": 220.0,
        "count": 3
       },
       "Emotion state": {
-       "p50": 0.124,
-       "p95": 0.512,
+       "p50": 0.491,
+       "p95": 0.789,
        "target": 10.0,
        "count": 3
       },
       "Translation, final pass": {
        "p50": 70.655,
-       "p95": 90.342,
+       "p95": 89.087,
        "target": 120.0,
        "count": 3
       },
       "Emotion controller": {
        "p50": 0.009,
-       "p95": 0.01,
+       "p95": 0.015,
        "target": 5.0,
        "count": 3
       },
       "TTS first chunk": {
-       "p50": 52.735,
-       "p95": 90.401,
+       "p50": 51.711,
+       "p95": 84.772,
        "target": 160.0,
        "count": 3
       },
       "Playout buffer": {
-       "p50": 3.039,
-       "p95": 315.391,
+       "p50": 2.463,
+       "p95": 348.159,
        "target": 60.0,
        "count": 3
       }
      },
-     "end_to_end_p50_ms": 356.351,
-     "end_to_end_p95_ms": 630.783,
-     "asr_rtf_p95": 0.0491,
+     "end_to_end_p50_ms": 364.543,
+     "end_to_end_p95_ms": 647.167,
+     "asr_rtf_p95": 0.0711,
      "dropout_samples": 0.0,
      "wer": 0.0,
-     "transcript": "I can't believe you did this. I'm so sorry I didn't mean to hurt you. This is amazing, thank you so much!"
+     "transcript": "I can't believe you did this. I'm so sorry I didn't mean to hurt you. This is amazing thank you so much."
     }
    ]
   }
@@ -1403,94 +1409,94 @@
   "clips": 48,
   "runs": [
    {
-    "wer": 0.041666666666666664,
-    "peak_rss_mb": 2051.07421875,
-    "gpu_mem_mb": 2893.0,
-    "ecs_mean": 0.8275804118234285,
-    "ecs_share_above_target": 0.7755102040816326,
+    "wer": 0.020833333333333332,
+    "peak_rss_mb": 2090.890625,
+    "gpu_mem_mb": 3140.0,
+    "ecs_mean": 0.8380952218566278,
+    "ecs_share_above_target": 0.8282828282828283,
     "input_emotion_accuracy": 0.6470588235294118,
-    "output_label_agreement": 0.41836734693877553,
-    "output_non_neutral_share": 0.2857142857142857,
-    "arousal_ccc_in_out": 0.16871841708050614,
-    "ecs_anger": 0.772194595336914,
-    "ecs_calm": 0.9187088012695312,
-    "ecs_fear": 0.8022299087964572,
-    "ecs_joy": 0.786223441362381,
-    "ecs_neutral": 0.9293142855167389,
-    "ecs_sadness": 0.8384155531724294,
-    "ecs_surprise": 0.8080901404221853
+    "output_label_agreement": 0.45454545454545453,
+    "output_non_neutral_share": 0.2727272727272727,
+    "arousal_ccc_in_out": 0.2760156561049833,
+    "ecs_anger": 0.7850322079658508,
+    "ecs_calm": 0.9170588896824763,
+    "ecs_fear": 0.8047006909663861,
+    "ecs_joy": 0.811837762594223,
+    "ecs_neutral": 0.9322694192330042,
+    "ecs_sadness": 0.8588562856117884,
+    "ecs_surprise": 0.8105988005797068
    },
    {
-    "wer": 0.041666666666666664,
-    "peak_rss_mb": 2129.1796875,
-    "gpu_mem_mb": 2873.0,
-    "ecs_mean": 0.8276946131063967,
-    "ecs_share_above_target": 0.8061224489795918,
+    "wer": 0.020833333333333332,
+    "peak_rss_mb": 2048.4921875,
+    "gpu_mem_mb": 3666.0,
+    "ecs_mean": 0.8384997609889868,
+    "ecs_share_above_target": 0.8181818181818182,
     "input_emotion_accuracy": 0.6470588235294118,
-    "output_label_agreement": 0.42857142857142855,
-    "output_non_neutral_share": 0.30612244897959184,
-    "arousal_ccc_in_out": 0.17962122947698136,
-    "ecs_anger": 0.7784743428230285,
-    "ecs_calm": 0.9184084584315618,
-    "ecs_fear": 0.8019420825518094,
-    "ecs_joy": 0.7760409067074457,
-    "ecs_neutral": 0.9294426590204239,
-    "ecs_sadness": 0.8369304190079371,
-    "ecs_surprise": 0.8080914268891016
+    "output_label_agreement": 0.4444444444444444,
+    "output_non_neutral_share": 0.29292929292929293,
+    "arousal_ccc_in_out": 0.27718458225145787,
+    "ecs_anger": 0.7918909955024719,
+    "ecs_calm": 0.9215592100070074,
+    "ecs_fear": 0.8047029146781335,
+    "ecs_joy": 0.8060395022233328,
+    "ecs_neutral": 0.9323008010784785,
+    "ecs_sadness": 0.8487937152385712,
+    "ecs_surprise": 0.8105988005797068
    },
    {
-    "wer": 0.041666666666666664,
-    "peak_rss_mb": 2058.53515625,
-    "gpu_mem_mb": 2873.0,
-    "ecs_mean": 0.8308918853195346,
-    "ecs_share_above_target": 0.7959183673469388,
+    "wer": 0.020833333333333332,
+    "peak_rss_mb": 2049.66796875,
+    "gpu_mem_mb": 3666.0,
+    "ecs_mean": 0.8371075409831423,
+    "ecs_share_above_target": 0.8383838383838383,
     "input_emotion_accuracy": 0.6470588235294118,
-    "output_label_agreement": 0.45918367346938777,
-    "output_non_neutral_share": 0.3163265306122449,
-    "arousal_ccc_in_out": 0.19667456571810718,
-    "ecs_anger": 0.791609239578247,
-    "ecs_calm": 0.9234937528769175,
-    "ecs_fear": 0.8014262456160325,
-    "ecs_joy": 0.7693390597899755,
-    "ecs_neutral": 0.9292914221684138,
-    "ecs_sadness": 0.8380065162976583,
-    "ecs_surprise": 0.808088630437851
+    "output_label_agreement": 0.4444444444444444,
+    "output_non_neutral_share": 0.26262626262626265,
+    "arousal_ccc_in_out": 0.2715303922282044,
+    "ecs_anger": 0.7804483938217163,
+    "ecs_calm": 0.9204212610538189,
+    "ecs_fear": 0.8046635343478277,
+    "ecs_joy": 0.8212265570958456,
+    "ecs_neutral": 0.9322727918624878,
+    "ecs_sadness": 0.847263882557551,
+    "ecs_surprise": 0.8105979661146799
    },
    {
-    "wer": 0.041666666666666664,
-    "peak_rss_mb": 2058.95703125,
-    "gpu_mem_mb": 2873.0,
-    "ecs_mean": 0.8273906336755169,
-    "ecs_share_above_target": 0.7755102040816326,
+    "wer": 0.020833333333333332,
+    "peak_rss_mb": 2050.2734375,
+    "gpu_mem_mb": 3666.0,
+    "ecs_mean": 0.8347620921905594,
+    "ecs_share_above_target": 0.8080808080808081,
     "input_emotion_accuracy": 0.6470588235294118,
-    "output_label_agreement": 0.41836734693877553,
-    "output_non_neutral_share": 0.2755102040816326,
-    "arousal_ccc_in_out": 0.18643604415716597,
-    "ecs_anger": 0.7702536010742187,
-    "ecs_calm": 0.9146917859713236,
-    "ecs_fear": 0.7876587555958674,
-    "ecs_joy": 0.7980617781480154,
-    "ecs_neutral": 0.9293182541926702,
-    "ecs_sadness": 0.8488668402036031,
-    "ecs_surprise": 0.80809286236763
+    "output_label_agreement": 0.45454545454545453,
+    "output_non_neutral_share": 0.30303030303030304,
+    "arousal_ccc_in_out": 0.26061452213886455,
+    "ecs_anger": 0.7831382155418396,
+    "ecs_calm": 0.9184443538005536,
+    "ecs_fear": 0.8051382486636822,
+    "ecs_joy": 0.797717422246933,
+    "ecs_neutral": 0.9322683413823446,
+    "ecs_sadness": 0.84745026131471,
+    "ecs_surprise": 0.8105988005797068
    },
    {
-    "wer": 0.041666666666666664,
-    "peak_rss_mb": 2051.01171875,
-    "gpu_mem_mb": 3403.0,
-    "ecs_mean": 0.8329676334955254,
-    "ecs_share_above_target": 0.7857142857142857,
+    "wer": 0.020833333333333332,
+    "peak_rss_mb": 2090.703125,
+    "gpu_mem_mb": 3138.0,
+    "ecs_mean": 0.8353788786464267,
+    "ecs_share_above_target": 0.8484848484848485,
     "input_emotion_accuracy": 0.6470588235294118,
-    "output_label_agreement": 0.4387755102040816,
-    "output_non_neutral_share": 0.29591836734693877,
-    "arousal_ccc_in_out": 0.192357519827642,
-    "ecs_anger": 0.785031976699829,
-    "ecs_calm": 0.9217909723520279,
-    "ecs_fear": 0.8022697155292218,
-    "ecs_joy": 0.8002739995718002,
-    "ecs_neutral": 0.9292129774888357,
-    "ecs_sadness": 0.8385926683743795,
-    "ecs_surprise": 0.8080895791451136
+    "output_label_agreement": 0.43434343434343436,
+    "output_non_neutral_share": 0.26262626262626265,
+    "arousal_ccc_in_out": 0.2712727898504034,
+    "ecs_anger": 0.7816514468193054,
+    "ecs_calm": 0.9213303465109605,
+    "ecs_fear": 0.80538593347256,
+    "ecs_joy": 0.8037485281626383,
+    "ecs_neutral": 0.932268351316452,
+    "ecs_sadness": 0.8462099929650625,
+    "ecs_surprise": 0.8105990588665009
    }
   ]
  },
@@ -1926,5 +1932,32 @@
    "targets_met": true,
    "utterances": 14
   }
- ]
+ ],
+ "measured": {
+  "latency": {
+   "date": "2026-12-20 11:51 UTC",
+   "commit": "098e484f9965",
+   "dirty": false
+  },
+  "transfer": {
+   "date": "2026-12-20 11:51 UTC",
+   "commit": "098e484f9965",
+   "dirty": false
+  },
+  "emotion": {
+   "date": "2026-12-18 07:03 UTC",
+   "commit": "7c0674db2d27",
+   "dirty": false
+  },
+  "mt": {
+   "date": "2026-12-18 07:03 UTC",
+   "commit": "7c0674db2d27",
+   "dirty": false
+  },
+  "overhead": {
+   "date": "2026-12-18 07:03 UTC",
+   "commit": "7c0674db2d27",
+   "dirty": false
+  }
+ }
 }

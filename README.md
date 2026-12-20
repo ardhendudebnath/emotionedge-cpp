@@ -15,10 +15,11 @@ emotion-token NLLB LoRA) and emotion out (Kokoro-82M with learned style offsets)
 progress: the models run on a GPU when there is one (see [Real engines](#real-engines)).
 
 [docs/benchmark.md](docs/benchmark.md) has the current numbers, re-measured with one command. On
-an RTX 5070 Ti laptop GPU, every latency target is met: jfk.wav runs end to end in 307–324 ms p50
-and 347–387 ms p95 (target < 800 ms p95), and three back-to-back sentences in 628–642 ms p95, with
-[catch-up playout](#real-engines). A CPU alone misses it with Kokoro (958–991 ms p95 on jfk.wav);
-the fast CPU profile meets it (737–788 ms) without the emotion out.
+an RTX 5070 Ti laptop GPU, with whisper small, every latency target is met: jfk.wav runs end to
+end in 324–332 ms p50 and 377–406 ms p95 (target < 800 ms p95), and three back-to-back sentences
+in 647–661 ms p95, with [catch-up playout](#real-engines). A CPU alone misses it with Kokoro
+(926–968 ms p95 on jfk.wav, whisper base); the fast CPU profile meets it (737–788 ms) without the
+emotion out.
 
 ![emotionedge-desktop: captions with the emotion read from the voice, the Hindi translation and its ECS, and the live latency budget](docs/images/desktop.png)
 
@@ -648,8 +649,8 @@ unpacked `libc.so` and `libm.so` linker scripts at the copy.
      GPU, giving up the emotion out: jfk.wav 758 ms end to end p95 on the CPU;
    - multi-session work ([docs/batching.md](docs/batching.md)), measured with a load harness:
      - decode limits measured on 44 source languages, with every cut reported and retried;
-     - the session capacity: throughput peaks at 10 sessions on a 12 GB GPU, so `--max-sessions`
-       comes from a load test;
+     - the session capacity: about 8 sessions on a 12 GB GPU with whisper small (10–12 with
+       base), so `--max-sessions` comes from a load test;
      - emotion2vec+ batched across sessions;
    - the runtime on 64-bit ARM, the Jetson class of board: stand-in engines, built and tested
      natively in CI and cross-compiled (see "64-bit ARM");

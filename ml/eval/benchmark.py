@@ -491,7 +491,10 @@ def render(results: dict) -> str:
             "work. Each device gets an unrecorded warm-up run first, and every run logs the load average and "
             "the GPU's temperature as it starts. Keep the machine otherwise idle, and on mains power: with "
             "other work running (load average up to 3.9, another 2.9 GB on the GPU in one run), back-to-back "
-            "sentences on the GPU measured 1004–1840 ms p95, and 926–975 ms on the quiet machine.",
+            "sentences on the GPU measured 1004–1840 ms p95, and 926–975 ms on the quiet machine. A charging "
+            "battery slows it too, even on mains: right after plugging in at 8%, charging at about 90 W, the "
+            "runs took 3.5–4× the CPU time, and at 11–19 W still 2–2.5×. These runs were made with the "
+            "battery full and not charging.",
             "- **Peak RAM and CPU time** are the process's own (`wait4`). GPU memory is the device's use during "
             "the run, less its use before (`nvidia-smi`), so other processes can inflate it.",
             "- **The emotion-transfer set** is 48 RAVDESS clips (4 actors × 8 emotions + neutral, one sentence). "
