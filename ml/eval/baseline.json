@@ -1,12 +1,12 @@
 {
   "description": "P5 baseline of the shipped configuration: config/pipeline.engines.yaml on the real engines, device auto (the GPU), measured by ml/eval/benchmark.py and read by quality_gate.py --benchmark (see from_benchmark for which statistic each metric takes). 'source' names the machine, the models and each suite's run. Gate a change with a benchmark run on the same machine; once it is accepted, re-baseline from that run with --update-baseline. The stand-in engines' runtime cost (ee_bench) has its own baseline, baseline.stand-in.json.",
   "metrics": {
-    "end_to_end_p95_ms": 630.783,
-    "asr_rtf_p95": 0.0679,
-    "peak_rss_mb": 2021.1328125,
+    "end_to_end_p95_ms": 647.167,
+    "asr_rtf_p95": 0.1135,
+    "peak_rss_mb": 2019.23828125,
     "dropout_samples": 0.0,
-    "wer": 0.041666666666666664,
-    "ecs": 0.8276946131063967,
+    "wer": 0.020833333333333332,
+    "ecs": 0.8371075409831423,
     "emotion_uar_acoustic": 0.8009672619047619,
     "emotion_f1": 0.7325342414912185,
     "ccc_valence": 0.8576618107312729,
@@ -24,6 +24,7 @@
     "models": [
       "vad.silero.v6",
       "speaker.ecapa.voxceleb",
+      "asr.whisper.small.q5_1",
       "asr.whisper.base.q5_1",
       "emotion.acoustic.emotion2vec_plus_base",
       "emotion.lexical.distilroberta_en",
@@ -32,12 +33,12 @@
     ],
     "suites": {
       "latency": {
-        "commit": "7c0674db2d27",
-        "date": "2026-12-18 07:03 UTC"
+        "commit": "098e484f9965",
+        "date": "2026-12-20 11:51 UTC"
       },
       "transfer": {
-        "commit": "7c0674db2d27",
-        "date": "2026-12-18 07:03 UTC"
+        "commit": "098e484f9965",
+        "date": "2026-12-20 11:51 UTC"
       },
       "emotion": {
         "commit": "7c0674db2d27",

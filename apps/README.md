@@ -156,26 +156,37 @@ Each client gets one live session, the same threaded graph as `live` (`core/serv
 - **How many sessions fit.** `bench/load_server.py` streams a WAV from N clients at once
   (`--start sync`) or one every 700 ms (`--start stagger`). It reports what the clients saw, how
   NLLB requests waited and ran (from a `--log debug` server log), and GPU memory (`--gpu`). On the
-  real engines (RTX 5070 Ti laptop GPU, 12 GB, on mains power), jfk.wav, a server with `--warm N
-  --max-sessions N` per row:
+  real engines (RTX 5070 Ti laptop GPU, 11.9 GB, on mains power with the battery full), jfk.wav, a
+  server with `--warm N --max-sessions N` per row. Whisper small (the GPU's default) against base
+  (`--set asr.model_id=asr.whisper.base.q5_1`), the two alternating, 2 synchronized rounds and 1
+  staggered each (2026-12-20, `098e484`):
 
-  | Sessions | GPU memory, loaded / peak | First audio p50, sync / staggered | p95, sync | Utterances/s, sync |
+  | Sessions | GPU memory peak, small / base | First audio p50 sync, small / base | Staggered, small / base | Utterances/s sync, small / base |
   |---|---|---|---|---|
-  | 1 | 3.0–3.5 / 3.5 GB | 330 / 318 ms | 352–403 ms | 0.30 |
-  | 3 | 4.7 / 4.9 GB | 586 / 420 ms | 698–818 ms | 0.87 |
-  | 8 | 7.5–8.0 / 8.8 GB | 1,170 / 1,692 ms | 1,200–1,432 ms | 2.2–2.3 |
-  | 10 | 9.3 / 11.3 GB | 1,442–1,642 / 2,642 ms | 1,818–1,858 ms | **2.75** |
-  | 12 | 10.2 / 11.9 GB | 3,158–5,062 / 3,900 ms | 5,614–6,102 ms | 2.4–2.7 |
-  | 14 | 11.9 / 11.9 GB | 6.5–24.7 s / 10.4 s | 9.9–28.9 s | 1.4–2.1 |
-  | 16 | 11.9 / 11.9 GB | 36.3–36.8 s / 9.2 s | 38.6–39.1 s | 1.3 |
+  | 1 | 3.1–3.6 / 2.9 GB | 320–330 / 318–330 ms | 328 / 382 ms | 0.29 / 0.29 |
+  | 6 | 7.3–8.0 / 6.6–7.1 GB | 1,058–1,162 / 852–872 ms | 1,402 / 558 ms | 1.63 / 1.66 |
+  | 8 | 9.1–9.4 / 7.9–9.2 GB | 1,392–1,402 / 1,050–1,102 ms | 2,232 / 1,578 ms | 2.13 / 2.15–2.19 |
+  | 10 | 11.2–11.6 / 9.7–11.7 GB | 1,802–2,422 / 1,262–1,282 ms | 3,582 / 2,038 ms | 2.32–2.49 / 2.64–2.68 |
+  | 12 | 11.6–11.7 / 11.5–11.7 GB | **4,488–4,628** / 1,662–1,672 ms | 5,920 / 3,099 ms | 2.17–2.22 / **3.00–3.08** |
 
-  - **Throughput peaks at 10 sessions.** Beyond that, peak GPU memory reaches the card's 12 GB.
-    From 14 on, every model slows at once (ASR final decode 10 s and emotion fusion 17 s p50 in
-    one run), as when the driver spills GPU memory into system memory. No allocation fails and
-    no client is refused: everyone gets slow.
+  - **With whisper small, about 8 sessions fit here.** Up to 8 it serves as many utterances per
+    second as base, with first audio about 30% later at 6 and 8 sessions. At 10 its peak memory
+    reaches 11.2–11.6 GB of the card's 11.9. At 12 first audio takes 4.5 s against base's 1.7 s,
+    and throughput is 28% lower.
+  - **Small's extra memory grows with the sessions:** loaded and idle, 0.15 GB more than base at
+    1 session and 0.5 GB at 12 (10.2 against 9.7 GB). At the peak of synchronized decodes it is
+    about 1.2 GB more at 6 and 8 sessions (8.0 against 7.1 GB, 9.1 against 7.9 GB).
+  - **A server for many sessions can trade small's accuracy for capacity:** base still gains at
+    12 sessions. Run it with `--set asr.model_id=asr.whisper.base.q5_1 --set
+    asr.language_switch_p=0.7`; base needs the lower threshold to switch to a Hindi speaker
+    (`ml/README.md`, "Whisper small").
+  - **Past the card's memory, everyone gets slow.** In November's run (base, before emotion2vec+
+    was batched), 14 sessions reached 6.5–24.7 s first audio and 16 reached 36 s: every model
+    slows at once (ASR final decode 10 s and emotion fusion 17 s p50 in one run), as when the
+    driver spills GPU memory into system memory. No allocation fails and no client is refused.
   - **Set `--max-sessions` from a load test on the server's own GPU**, at most what the table
-    shows before latency climbs: 8–10 here. Two ways of setting it from GPU memory were built and
-    measured, and neither holds:
+    shows before latency climbs: 8 here with small, 10–12 with base. Two ways of setting it from GPU
+    memory were built and measured, and neither holds:
     - **Free memory, read as sessions load:** memory the engines cached in a busy round reads as
       used, so 5 of 8 clients were refused in a round that fit. Connections arriving together all
       passed the check before any of them had allocated.
@@ -183,7 +194,7 @@ Each client gets one live session, the same threaded graph as `live` (`core/serv
       session after the first and allowed 15–17 sessions. A running session takes about 0.45 GB
       more: at 8 sessions, memory went from 5.7 GB loaded to a 9.3 GB peak. 12 sessions then
       reached 5.2–6.2 s first audio p50 and 16 reached 13–14 s, with nobody refused.
-  - **What grows first**, per stage p50 at 8 synchronized sessions against one: emotion fusion
+  - **What grows first** (November, base), per stage p50 at 8 synchronized sessions against one: emotion fusion
     18 → 410 ms, TTS first chunk 55 → 225 ms, final translation 62 → 185 ms, ASR final decode 0 →
     ~120 ms. Each session's report (`stage_time`) adds up the time each stage spent processing,
     and the harness sums it over the sessions: a per-model profile under load.

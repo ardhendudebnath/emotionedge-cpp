@@ -14,7 +14,7 @@ All latency figures come from the real engines on one laptop (RTX 5070 Ti laptop
 |---|---|---|---|
 | B1 | Do decode caps cut translations short? | Yes, silently: a flat 256-token cap on finals, and loops in 19 of 44 source languages. Limits now scale with the source, every cut is reported, and cut or looping finals are retried. | #28, #34 |
 | — | Where does time go with N sessions? | Load harness and baseline: throughput peaks at 10 sessions. | #29, #31 |
-| B4 | How many sessions fit in GPU memory? | About 10 on 12 GB. Two automatic limits were built and measured, and both were wrong. `--max-sessions` is set from a load test. | #32 |
+| B4 | How many sessions fit in GPU memory? | About 8 on 12 GB with whisper small, 10–12 with base. Two automatic limits were built and measured, and both were wrong. `--max-sessions` is set from a load test. | #32 |
 | B3 | Do the models get in each other's way? | Yes; emotion2vec+ is the largest GPU user under load. It is now batched across sessions. Thinning its partial estimates was ruled out. | #31, #33 |
 | B2 | Do finals wait behind drafts? | Yes, when sessions start at different times. Two ways of reordering NLLB's work were measured: one helped the median but hurt the tail, the other was worse. Neither ships; arrival order stays. | this report |
 
@@ -25,6 +25,8 @@ All latency figures come from the real engines on one laptop (RTX 5070 Ti laptop
 - NLLB wait and run times (from a `--log debug` server log);
 - GPU memory;
 - each stage's busy time summed over sessions (`stage_time` in the session report): a per-model profile.
+
+Measured on 2026-11-03 with whisper base, before emotion2vec+ was batched. The re-measure with whisper small is under B4.
 
 | Sessions | GPU memory, loaded / peak | First audio p50, sync / staggered | Utterances/s |
 |---|---|---|---|
@@ -66,7 +68,8 @@ Busy time per stage at 8 synchronized sessions, against 1 session:
 - **Two automatic limits were built (unit, ASan and TSan tested) and measured. Neither holds:**
   - **Refusing new sessions on free GPU memory (NVML):** memory the engines cached in a busy round reads as used, so 5 of 8 clients were refused in a round that fit. Simultaneous connections all passed before any had allocated.
   - **Counting sessions measured idle at start:** it measured ~400 MiB per session and allowed 15–17. A running session needs ~0.45 GB more, because the shared engines' allocators grow with how many sessions run at once. 12 sessions then reached 5–6 s first audio.
-- **Result:** `--max-sessions` stays the control. Set it from a load test on the server's GPU: 8–10 here. `apps/README.md` explains how.
+- **Result:** `--max-sessions` stays the control. Set it from a load test on the server's GPU: 8 here with whisper small, 10–12 with base. `apps/README.md` explains how.
+- **Re-measured with whisper small (2026-12-20, `098e484`):** small, now the GPU's default, against base at 1, 6, 8, 10 and 12 sessions, the two alternating. Up to 8 sessions small serves as many utterances per second as base, with first audio about 30% later. At 12 it takes 4.5 s to first audio against 1.7 s, and serves 2.2 utterances/s against 3.0. Base still gains at 12 sessions now (against 2.4–2.7 utterances/s and 3.2–5.1 s in the November baseline), with emotion2vec+ batched and other changes since. The table is in `apps/README.md`.
 
 ## B3: models contending for the GPU (#31, #33)
 
