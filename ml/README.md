@@ -676,9 +676,10 @@ noise" below (both Silero states, the language prior):
   Small's final decode takes longer, but it starts inside the endpoint hangover (speculative
   finals), so end to end the runs' ranges overlap: p50 307–381 ms with base, 307–365 ms with
   small. The process uses 130–250 MB more GPU memory (medians of the device's peak use: 2970 →
-  3224 MB on jfk.wav, 2970 → 3104 MB on RAVDESS). On a server it costs capacity: about 8
-  sessions fit on the 12 GB GPU with small, against 10–12 with base (`apps/README.md`, "How many
-  sessions fit").
+  3224 MB on jfk.wav, 2970 → 3104 MB on RAVDESS). On a server it cost capacity, about 8
+  sessions on the 12 GB GPU against 10–12 with base, mostly through its partials. With partials
+  paced by their decode time (`asr.partial_max_busy`), small serves about 10 (`apps/README.md`,
+  "How many sessions fit").
 - **On the CPU it is far too slow.** The fast CPU profile on jfk.wav, real time, 2 runs each: the
   final decode takes 186–190 ms with base and 2458–2589 ms with small, and end to end p50 goes
   from 565 ms to 2851–2982 ms. So the ASR stage takes a `cpu_model_id` (or `cpu_model`), the

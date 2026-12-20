@@ -228,6 +228,114 @@ TEST(StreamingAsrStage, StartsTheFinalDecodeInTheHangover) {
     std::filesystem::remove(script_path);
 }
 
+TEST(PartialPacer, SpacesPartialsByTheirDecodeTime) {
+    const TimePoint t = Clock::now();
+    PartialPacer pacer(0.2);  // partials at most 20% of the time: rest 4x each decode
+    EXPECT_TRUE(pacer.enabled());
+    EXPECT_TRUE(pacer.ready(t));
+    pacer.decoded(t, add_seconds(t, 0.1));
+    EXPECT_FALSE(pacer.ready(add_seconds(t, 0.45)));
+    EXPECT_TRUE(pacer.ready(add_seconds(t, 0.51)));
+    pacer.decoded(add_seconds(t, 0.51), add_seconds(t, 0.53));  // a fast decode: ready again soon
+    EXPECT_FALSE(pacer.ready(add_seconds(t, 0.6)));
+    EXPECT_TRUE(pacer.ready(add_seconds(t, 0.62)));
+    for (const double off : {0.0, 1.0, -0.5}) {
+        PartialPacer none(off);
+        EXPECT_FALSE(none.enabled());
+        none.decoded(t, add_seconds(t, 5.0));
+        EXPECT_TRUE(none.ready(add_seconds(t, 5.0)));
+    }
+}
+
+// partial_max_busy: a live session skips a partial that comes due before the pacer allows. The
+// final still comes, and offline runs decode every partial.
+TEST(StreamingAsrStage, PacesLivePartialsByTheirDecodeTime) {
+    const auto script_path = std::filesystem::temp_directory_path() / "ee_asr_paced.json";
+    std::vector<Word> spoken;
+    const char* names[] = {"one", "two", "three", "four", "five", "six", "seven", "eight"};
+    for (int i = 0; i < 8; ++i) spoken.push_back({names[i], 0.5f + 0.3f * static_cast<float>(i), 0.75f + 0.3f * static_cast<float>(i), 1.0f});
+    std::ofstream(script_path) << make_asr_script(spoken, 0.0, "en");
+
+    struct Outcome {
+        long partials = 0;
+        std::string final_text;
+        std::uint64_t skipped = 0;
+    };
+    // Streams 3 s, each frame processed as its audio ends; every decode takes `decode_s`.
+    const auto run = [&](bool live, const char* max_busy, double decode_s) {
+        test::RecordingContext ctx;
+        ctx.mutable_pipeline().sample_rate = 16000;
+        ctx.mutable_params().set("engine", "scripted");
+        ctx.mutable_params().set("script", script_path.string());
+        ctx.mutable_params().set("partial_max_busy", max_busy);
+        if (live) ctx.set_live();
+        ctx.telemetry().begin_utterance(1);
+        StreamingAsrStage stage;
+        stage.open(ctx);
+        const TimePoint start = Clock::now();
+        const auto audio = test::silence(3.0, 16000);
+        for (std::size_t pos = 0; pos < audio.size(); pos += 512) {
+            Frame f;
+            f.reset(FrameKind::Audio);
+            f.utterance = 1;
+            f.stream_pos = static_cast<std::int64_t>(pos) + 4000;
+            f.sample_rate = 16000;
+            f.t_origin = add_seconds(start, static_cast<double>(pos) / 16000.0);
+            f.flags = pos == 0 ? frame_flags::kSpeechStart : 0u;
+            f.audio.assign(audio.begin() + static_cast<std::ptrdiff_t>(pos),
+                           audio.begin() + static_cast<std::ptrdiff_t>(std::min(audio.size(), pos + 512)));
+            ctx.set_now(add_seconds(f.t_origin, static_cast<double>(f.audio.size()) / 16000.0), decode_s);
+            stage.process(f);
+        }
+        Frame endpoint;
+        endpoint.reset(FrameKind::Audio);
+        endpoint.utterance = 1;
+        endpoint.flags = frame_flags::kEndpoint | frame_flags::kFinal;
+        endpoint.t_origin = add_seconds(start, 2.9);
+        stage.process(endpoint);
+
+        Outcome out;
+        for (const Frame& t : ctx.of(FrameKind::Transcript)) {
+            if (t.is_final()) out.final_text = t.text;
+            else ++out.partials;
+        }
+        out.skipped = ctx.telemetry().metrics().counter("ee_asr_partials_skipped_total", "").value();
+        return out;
+    };
+    const std::string all = "one two three four five six seven eight";
+    const Outcome unpaced = run(true, "0", 0.2);
+    EXPECT_GE(unpaced.partials, 3);  // due every 0.5 s from 1 s
+    EXPECT_EQ(unpaced.skipped, 0u);
+    EXPECT_EQ(unpaced.final_text, all);
+
+    // 200 ms decodes, at most 20% busy: each partial rests 0.8 s, so the next one due is skipped.
+    const Outcome slow = run(true, "0.2", 0.2);
+    EXPECT_GT(slow.partials, 0);
+    EXPECT_LT(slow.partials, unpaced.partials);
+    EXPECT_GT(slow.skipped, 0u);
+    EXPECT_EQ(slow.final_text, all);
+
+    // 10 ms decodes rest 40 ms, well inside the 500 ms interval: nothing changes.
+    const Outcome fast = run(true, "0.2", 0.01);
+    EXPECT_EQ(fast.partials, unpaced.partials);
+    EXPECT_EQ(fast.skipped, 0u);
+
+    const Outcome offline = run(false, "0.2", 0.2);
+    EXPECT_EQ(offline.partials, unpaced.partials);
+    EXPECT_EQ(offline.skipped, 0u);
+    EXPECT_EQ(offline.final_text, all);
+
+    for (const char* bad_value : {"-0.1", "1.5"}) {
+        test::RecordingContext bad;
+        bad.mutable_params().set("engine", "scripted");
+        bad.mutable_params().set("script", script_path.string());
+        bad.mutable_params().set("partial_max_busy", bad_value);
+        StreamingAsrStage stage;
+        EXPECT_THROW(stage.open(bad), ConfigError);
+    }
+    std::filesystem::remove(script_path);
+}
+
 TEST(StreamingAsrStage, ReportsMissingEnginesClearly) {
     test::RecordingContext ctx;
     ctx.mutable_params().set("engine", "scripted");  // no script
@@ -263,6 +371,22 @@ TEST(WhisperModel, TheCpuModelHasItsOwnLanguageThreshold) {
     one.set("language_switch_p", "0.8");
     EXPECT_FLOAT_EQ(whisper_params(one, "cpu_model").real("language_switch_p", 0.0f), 0.8f);
     EXPECT_FALSE(whisper_params(one, "cpu_model").has("cpu_language_switch_p"));
+}
+
+TEST(WhisperModel, TheCpuModelHasItsOwnPartialPacing) {
+    Params p;
+    p.set("partial_max_busy", "0.2");
+    p.set("cpu_partial_max_busy", "0");
+    EXPECT_DOUBLE_EQ(whisper_params(p, "model").number("partial_max_busy", -1.0), 0.2);
+    EXPECT_DOUBLE_EQ(whisper_params(p, "cpu_model").number("partial_max_busy", -1.0), 0.0);
+    p.set("engine", "scripted");  // not whisper: the stage's own params
+    EXPECT_DOUBLE_EQ(asr_stage_params(p).number("partial_max_busy", -1.0), 0.2);
+#if defined(EE_HAVE_WHISPER)
+    p.set("engine", "whisper");
+    p.set("device", "cpu");
+    p.set("cpu_model_id", "asr.whisper.base.q5_1");
+    EXPECT_DOUBLE_EQ(asr_stage_params(p).number("partial_max_busy", -1.0), 0.0);
+#endif
 }
 
 #if defined(EE_HAVE_WHISPER)

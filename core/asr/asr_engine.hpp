@@ -49,11 +49,16 @@ public:
 /// `cpu_model_id` names the one to load when the engine runs on the CPU; otherwise "model".
 [[nodiscard]] std::string whisper_model_key(const Params& params, bool on_gpu);
 
-/// The engine's params for the model `key` names: with the CPU model, `cpu_language_switch_p`
-/// (if set) replaces `language_switch_p`. Each model's language detections need their own
-/// threshold: small names Hindi right more often than base, so it can switch at a surer p
-/// (LanguagePrior).
+/// The params for the model `key` names: with the CPU model, `cpu_language_switch_p` and
+/// `cpu_partial_max_busy` (if set) replace `language_switch_p` and `partial_max_busy`. Each
+/// model's language detections need their own threshold: small names Hindi right more often than
+/// base, so it can switch at a surer p (LanguagePrior). And base's partials on the CPU take ~150 ms
+/// even alone, where pacing (PartialPacer) would skip some.
 [[nodiscard]] Params whisper_params(const Params& params, const std::string& key);
+
+/// The ASR stage's params for the model its engine loads: whisper_params for a whisper engine
+/// (in a build with whisper), `params` otherwise.
+[[nodiscard]] Params asr_stage_params(const Params& params);
 
 #if defined(EE_HAVE_WHISPER)
 [[nodiscard]] std::unique_ptr<IAsrEngine> make_whisper_engine(const std::string& model_path, const Params& params);

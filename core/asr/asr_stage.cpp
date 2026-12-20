@@ -14,9 +14,19 @@ std::string whisper_model_key(const Params& params, bool on_gpu) {
 
 Params whisper_params(const Params& params, const std::string& key) {
     Params out = params;
-    if (key == "cpu_model" && params.has("cpu_language_switch_p"))
-        out.set("language_switch_p", params.str("cpu_language_switch_p"));
+    if (key != "cpu_model") return out;
+    for (const std::string name : {"language_switch_p", "partial_max_busy"}) {
+        if (params.has("cpu_" + name)) out.set(name, params.str("cpu_" + name));
+    }
     return out;
+}
+
+Params asr_stage_params(const Params& params) {
+#if defined(EE_HAVE_WHISPER)
+    if (params.str("engine", "scripted") == "whisper")
+        return whisper_params(params, whisper_model_key(params, whisper_runs_on_gpu(params)));
+#endif
+    return params;
 }
 
 std::unique_ptr<IAsrEngine> make_asr_engine(const Params& params, const ModelRegistry* registry) {
@@ -34,7 +44,8 @@ std::unique_ptr<IAsrEngine> make_asr_engine(const Params& params, const ModelReg
         const Params engine_params = whisper_params(params, key);
         if (key == "cpu_model")
             log::info("asr: on the CPU, so ", params.str("cpu_model_id", model), " (cpu_model), language_switch_p ",
-                      engine_params.str("language_switch_p", "0.7"));
+                      engine_params.str("language_switch_p", "0.7"), ", partial_max_busy ",
+                      engine_params.str("partial_max_busy", "0"));
         return make_whisper_engine(model, engine_params);
 #else
         (void)registry;
@@ -55,6 +66,9 @@ void StreamingAsrStage::open(StageContext& ctx) {
     agreement_ = LocalAgreement(static_cast<int>(p.integer("agreement", 2)));
     partial_interval_ = static_cast<std::size_t>(rate_ * p.integer("partial_interval_ms", 500) / 1000);
     min_partial_ = static_cast<std::size_t>(rate_ * p.integer("min_partial_ms", 1000) / 1000);
+    const double max_busy = asr_stage_params(p).number("partial_max_busy", 0.0);
+    if (max_busy < 0.0 || max_busy > 1.0) throw ConfigError("asr: partial_max_busy must be in [0, 1] (0 or 1 = no pacing)");
+    pacer_ = PartialPacer(ctx.deterministic() ? 0.0 : max_busy);
     language_hint_ = p.str("language", ctx.pipeline().source_language);
     audio_.reserve(static_cast<std::size_t>(rate_) * 20);
     speculation_ = SpeculationTracker(static_cast<std::size_t>(rate_ * p.integer("speculate_ms", 0) / 1000));
@@ -66,6 +80,18 @@ void StreamingAsrStage::open(StageContext& ctx) {
                                "Final passes started in the endpoint hangover, dropped as speech resumed", {{"stage", "asr"}});
     overruled_ = &metrics.counter("ee_asr_language_overruled_total",
                                   "Utterances whose detected language the session's language prior overruled");
+    skipped_partials_ = &metrics.counter("ee_asr_partials_skipped_total",
+                                         "Partial decodes skipped to keep partials within partial_max_busy");
+}
+
+void StreamingAsrStage::partial() {
+    const TimePoint start = ctx_->now();
+    if (!pacer_.ready(start)) {
+        skipped_partials_->inc();
+        return;
+    }
+    emit_partial(transcribe(false));
+    pacer_.decoded(start, ctx_->now());
 }
 
 void StreamingAsrStage::process(Frame& f) {
@@ -105,7 +131,7 @@ void StreamingAsrStage::process(Frame& f) {
     case SpeculationTracker::Event::None: break;
     }
     if (audio_.size() >= next_partial_at_) {
-        emit_partial(transcribe(false));
+        partial();
         while (next_partial_at_ <= audio_.size()) next_partial_at_ += partial_interval_;
     }
 }

@@ -649,8 +649,10 @@ unpacked `libc.so` and `libm.so` linker scripts at the copy.
      GPU, giving up the emotion out: jfk.wav 758 ms end to end p95 on the CPU;
    - multi-session work ([docs/batching.md](docs/batching.md)), measured with a load harness:
      - decode limits measured on 44 source languages, with every cut reported and retried;
-     - the session capacity: about 8 sessions on a 12 GB GPU with whisper small (10–12 with
+     - the session capacity: about 10 sessions on a 12 GB GPU with whisper small (10–12 with
        base), so `--max-sessions` comes from a load test;
+     - partials paced by their decode time under load: 12 sessions of whisper small, first audio
+       4.4 → 2.1 s p50, a session alone as before;
      - emotion2vec+ batched across sessions;
    - the runtime on 64-bit ARM, the Jetson class of board: stand-in engines, built and tested
      natively in CI and cross-compiled (see "64-bit ARM");
