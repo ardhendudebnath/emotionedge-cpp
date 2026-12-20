@@ -1,13 +1,52 @@
 {
-  "description": "P5 baseline. Latency and ECS come from ee_bench on the stand-in engines (config/pipeline.yaml, 9 utterances, real-time paced, WSL2 x86-64 dev machine). Emotion UAR comes from ml/eval/eval_emotion.py on the phase-2 C++ models: emotion2vec+ base on RAVDESS speech (1440 clips; the prosody-rules stand-in scored 0.177) and DistilRoBERTa on the MELD test split (2610 utterances; the lexicon stand-in scored 0.214). chrF comes from ml/eval/eval_mt.py on FLORES-200 devtest eng->hin with the phase-2 NLLB-600M emotion LoRA fed the runtime's neutral prefix (vanilla NLLB-600M INT8: 55.79). Re-baseline per engine configuration and target hardware with --update-baseline.",
+  "description": "P5 baseline of the shipped configuration: config/pipeline.engines.yaml on the real engines, device auto (the GPU), measured by ml/eval/benchmark.py and read by quality_gate.py --benchmark (see from_benchmark for which statistic each metric takes). 'source' names the machine, the models and each suite's run. Gate a change with a benchmark run on the same machine; once it is accepted, re-baseline from that run with --update-baseline. The stand-in engines' runtime cost (ee_bench) has its own baseline, baseline.stand-in.json.",
   "metrics": {
-    "end_to_end_p95_ms": 186.4,
-    "asr_rtf_p95": 0.0,
-    "ecs": 0.81,
-    "peak_rss_mb": 53.0,
-    "dropout_samples": 0,
-    "emotion_uar_acoustic": 0.801,
-    "emotion_uar_lexical": 0.431,
-    "chrf": 56.70
+    "end_to_end_p95_ms": 630.783,
+    "asr_rtf_p95": 0.0679,
+    "peak_rss_mb": 2021.1328125,
+    "dropout_samples": 0.0,
+    "wer": 0.041666666666666664,
+    "ecs": 0.8276946131063967,
+    "emotion_uar_acoustic": 0.8009672619047619,
+    "emotion_f1": 0.7325342414912185,
+    "ccc_valence": 0.8576618107312729,
+    "ccc_arousal": 0.8441703197121402,
+    "ccc_dominance": 0.834413367624345,
+    "emotion_uar_lexical": 0.4308609491747158,
+    "chrf": 56.701064846109084,
+    "bleu": 31.35170673732632
+  },
+  "source": {
+    "device": "auto",
+    "config": "config/pipeline.engines.yaml",
+    "cpu": "Intel(R) Core(TM) Ultra 9 275HX",
+    "gpu": "NVIDIA GeForce RTX 5070 Ti Laptop GPU, 595.79, 12227 MiB",
+    "models": [
+      "vad.silero.v6",
+      "speaker.ecapa.voxceleb",
+      "asr.whisper.base.q5_1",
+      "emotion.acoustic.emotion2vec_plus_base",
+      "emotion.lexical.distilroberta_en",
+      "mt.nllb200.distilled600m.emo.int8",
+      "tts.kokoro.82m.hi"
+    ],
+    "suites": {
+      "latency": {
+        "commit": "7c0674db2d27",
+        "date": "2026-12-18 07:03 UTC"
+      },
+      "transfer": {
+        "commit": "7c0674db2d27",
+        "date": "2026-12-18 07:03 UTC"
+      },
+      "emotion": {
+        "commit": "7c0674db2d27",
+        "date": "2026-12-18 07:03 UTC"
+      },
+      "mt": {
+        "commit": "7c0674db2d27",
+        "date": "2026-12-18 07:03 UTC"
+      }
+    }
   }
 }

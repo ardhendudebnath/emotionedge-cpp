@@ -660,4 +660,5 @@ unpacked `libc.so` and `libm.so` linker scripts at the copy.
    - before a release, a license for this repository and permission for, or replacements of,
      the models that limit use ([docs/licenses.md](docs/licenses.md)).
 
-Every phase ends with the P5 quality gate (`ml/eval/quality_gate.py`).
+Every phase ends with the P5 quality gate: `ml/eval/quality_gate.py --benchmark` checks the
+benchmark's results against the last accepted run (`ml/README.md`, "Quality gate").

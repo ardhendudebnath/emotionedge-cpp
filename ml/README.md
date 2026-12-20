@@ -36,14 +36,31 @@ device (blueprint: "Python exists only in the offline factory").
 "Every phase ends with the P5 quality gate: WER, COMET, emotion F1, ECS and latency must not
 regress."
 
+The gate reads the public benchmark's results: the real engines, measured as `docs/benchmark.md`
+is (the commands are in `eval/benchmark.py`'s docstring).
+
 ```bash
-build/release/bench/ee_bench --json out/bench/bench.json          # latency, ECS, RAM, dropouts
-python ml/eval/quality_gate.py --bench out/bench/bench.json --candidate metrics.json
+python ml/eval/benchmark.py run ... --out out/benchmark            # every suite, or only the ones a change touches
+python ml/eval/quality_gate.py --benchmark out/benchmark/results.json
+python ml/eval/quality_gate.py --benchmark out/benchmark/results.json --update-baseline   # once accepted
 ```
 
-`eval/baseline.json` holds the current baseline. The gate fails on a regression past each metric's
-tolerance, or on a miss of the blueprint's success targets (p95 < 800 ms, RTF < 0.3, ECS ≥ 0.75,
-RAM < 3 GB, 0 dropouts).
+- **Fails on:** a regression past a metric's tolerance against `eval/baseline.json`, or a miss of
+  the blueprint's targets (p95 < 800 ms, ASR RTF < 0.3, ECS ≥ 0.75, RAM < 3 GB, 0 dropouts).
+- **Baseline:** the shipped configuration (`config/pipeline.engines.yaml`) on the GPU, from the
+  benchmark at 7c0674d (2026-12-18), the last full run. It records the machine, the models and
+  each suite's run; the gate warns when a candidate ran on another machine, config or device, and
+  lists the models that changed.
+- **Statistics:** latency, ASR RTF and RAM take each input's median over the runs, then the worst
+  input (one slow run doesn't fail the gate; the benchmark report's verdicts take the worst run).
+  Dropouts take the worst run. WER and ECS are the transfer suite's medians; emotion UAR, F1 and
+  CCC the emotion stage's, from the voice on RAVDESS (UAR from the words on MELD). COMET isn't
+  measured, so it is skipped.
+- **Tolerances:** between 5 runs of the same build, the medians moved by under 2% for end to end
+  and RAM, 0.006 for ECS, but up to 9% for ASR RTF on jfk.wav, so its tolerance is 20% (10% for
+  end to end and RAM).
+- **Stand-in engines:** `ee_bench --json bench.json`, then `--bench bench.json --baseline
+  ml/eval/baseline.stand-in.json`: the runtime's own cost without models.
 
 Emotion models are scored through the runtime itself (`emotionedge emotion`), so the C++
 inference path is what gets measured:
