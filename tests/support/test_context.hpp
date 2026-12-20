@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 
+#include "core/runtime/clock.hpp"
 #include "core/runtime/stage.hpp"
 #include "core/telemetry/telemetry.hpp"
 
@@ -26,8 +27,22 @@ public:
     }
     void emit(const Frame& frame) override { emitted.push_back(frame); }
     void finish() override { finished = true; }
-    bool deterministic() const noexcept override { return true; }
+    bool deterministic() const noexcept override { return deterministic_; }
+    TimePoint now() const noexcept override {
+        if (now_ == TimePoint{}) return Clock::now();
+        const TimePoint t = now_;
+        now_ = add_seconds(now_, tick_s_);
+        return t;
+    }
 
+    /// A live (threaded) run instead of an offline one.
+    void set_live() { deterministic_ = false; }
+    /// now() returns `t`, and each call after it `tick_s` later than the one before: a stage's
+    /// work between two readings then takes tick_s.
+    void set_now(TimePoint t, double tick_s = 0.0) {
+        now_ = t;
+        tick_s_ = tick_s;
+    }
     Params& mutable_params() { return params_; }
     PipelineSpec& mutable_pipeline() { return pipeline_; }
     telemetry::Telemetry& telemetry() { return telemetry_; }
@@ -51,6 +66,9 @@ private:
     telemetry::Telemetry telemetry_;
     Services services_;
     Frame scratch_;
+    bool deterministic_ = true;
+    mutable TimePoint now_{};
+    double tick_s_ = 0.0;
 };
 
 }  // namespace ee::test

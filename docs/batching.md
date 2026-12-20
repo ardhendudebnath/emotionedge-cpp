@@ -1,10 +1,11 @@
 # Multi-session batching: what was measured and changed
 
-The streaming server (`emotionedge serve`) runs one live pipeline per client. The sessions share one copy of each model, and on a GPU they batch their translations. This is the work on four questions about that, B1–B4:
+The streaming server (`emotionedge serve`) runs one live pipeline per client. The sessions share one copy of each model, and on a GPU they batch their translations. This is the work on five questions about that, B1–B5:
 - **B1:** do decode caps cut translations short?
 - **B2:** do finals wait behind other work?
 - **B3:** do the models get in each other's way on the GPU?
 - **B4:** how many sessions fit in GPU memory?
+- **B5:** what do whisper small's partials cost under load?
 
 The measurements are below. Each change shipped with its evidence; changes that didn't help were measured, written down, and left out.
 
@@ -14,9 +15,10 @@ All latency figures come from the real engines on one laptop (RTX 5070 Ti laptop
 |---|---|---|---|
 | B1 | Do decode caps cut translations short? | Yes, silently: a flat 256-token cap on finals, and loops in 19 of 44 source languages. Limits now scale with the source, every cut is reported, and cut or looping finals are retried. | #28, #34 |
 | — | Where does time go with N sessions? | Load harness and baseline: throughput peaks at 10 sessions. | #29, #31 |
-| B4 | How many sessions fit in GPU memory? | About 8 on 12 GB with whisper small, 10–12 with base. Two automatic limits were built and measured, and both were wrong. `--max-sessions` is set from a load test. | #32 |
+| B4 | How many sessions fit in GPU memory? | About 10 on 12 GB with whisper small and paced partials (B5), 10–12 with base. Two automatic limits were built and measured, and both were wrong. `--max-sessions` is set from a load test. | #32 |
 | B3 | Do the models get in each other's way? | Yes; emotion2vec+ is the largest GPU user under load. It is now batched across sessions. Thinning its partial estimates was ruled out. | #31, #33 |
 | B2 | Do finals wait behind drafts? | Yes, when sessions start at different times. Two ways of reordering NLLB's work were measured: one helped the median but hurt the tail, the other was worse. Neither ships; arrival order stays. | this report |
+| B5 | What do whisper small's partials cost under load? | Most of its capacity: each re-decodes the utterance and starts a draft translation. Partials are now paced by their decode time on the GPU: 12 sessions, first audio 4.4 → 2.1 s p50, a session alone as before. Skipping partials whose audio was late helped less and was dropped. | #51 |
 
 ## Baseline: where the time goes (#29, #31)
 
@@ -114,6 +116,27 @@ Busy time per stage at 8 synchronized sessions, against 1 session:
   - One A/B (apart) was cut short when the laptop came off mains during its third block, so it has 4 runs per arm.
   - An earlier attempt was discarded: a k3s cluster in WSL started part-way through and took the CPU and GPU (10–16 s first audio in both arms). The A/B script now checks for a quiet machine before every arm.
 
+## B5: whisper small's partials under load (#51)
+
+- **Question:** with whisper small on the GPU (#47) the server fit about 8 sessions, against 10–12 with base (B4). At 10 sessions small's ASR was busy twice as long as base's (58 against 30 s), and NLLB and emotion2vec+ slowed with it.
+- **Partials every 0.5, 1 and 1.5 s** (`asr.partial_interval_ms`), 10 sessions, small, two blocks with the order reversed:
+
+| Partials every | First audio p50, sync | Staggered | Utterances/s, sync | Busy, sync: ASR / NLLB |
+|---|---|---|---|---|
+| 0.5 s (shipped) | 1,802–1,882 ms | 3,332–3,938 ms | 2.41–2.49 | 56–59 / 56–66 s |
+| 1 s | 1,402–1,518 ms | 2,922–3,090 ms | 2.66–2.68 | 41–43 / 25–27 s |
+| 1.5 s | 1,140–1,300 ms | 1,698–1,722 ms | 2.68–2.69 | 30–31 / 10–13 s |
+
+- **Why partials cost so much:** each one re-decodes the utterance so far, and its text starts an NLLB draft. A session's decodes run one at a time on its ASR thread, so a partial that is slow under load holds up the final queued behind it. A fixed 1.5 s would slow the captions of a session alone, though.
+- **Skipping late partials (dropped):** a live session skipped a partial whose audio was already 250 or 500 ms behind real time. At 10 sessions, 250 ms took first audio from 1,832–1,862 ms (one round 3,852) to 1,540–1,600 ms, and 500 ms did nothing. ASR busy fell only from 56–61 to 52–54 s. A session catches up between partials, so its audio is seldom that late when the next one is due, even though every decode is slow.
+- **Pacing by decode time (shipped):** `asr.partial_max_busy: 0.2` keeps a live session's partials within 20% of its time. After a partial that took d, the next waits 4d. Alone on the GPU a partial takes about 50 ms, so the 500 ms interval decides; when sessions contend, decodes slow down and partials space out. Against pacing off (two blocks, 4 synchronized rounds and 2 staggered per cell; the table is in `apps/README.md`):
+  - 10 sessions: first audio 1,812–1,912 → 1,422–1,562 ms p50 synchronized; staggered unchanged (2,942–3,362 → 3,070–3,160 ms).
+  - 12 sessions: 4,188–4,748 → 2,114–2,214 ms synchronized, 5.46 → 3.99–4.01 s staggered; 2.36–2.41 → 2.63–2.79 utterances/s.
+  - A session alone, in real time: one partial skipped in 7 runs of jfk.wav and none in 3 of the three sentences, at the same latency (jfk.wav 381–406 → 377–406 ms p95, the sentences 647 → 646–647 ms).
+- **0.1 (rejected):** faster under load (10 sessions staggered 2,132–2,220 ms), but alone it skipped 5 of jfk.wav's partials in every run and its p95 rose to 496–508 ms.
+- **The CPU model is not paced** (`cpu_partial_max_busy: 0`, read like `cpu_language_switch_p`). Whisper base's partials take ~150 ms on the CPU even alone, so 0.2 skipped 6 of jfk.wav's partials and 4 of the sentences'. The effect was mixed (jfk.wav p95 909–1,008 → 1,008 ms, the sentences' p50 958–1,024 → 860–877 ms), so the CPU keeps every partial.
+- **Caveats:** one input (jfk.wav) on one GPU. Base on the GPU was not re-measured with pacing. Offline runs never pace.
+
 ## On battery
 
 Every comparison above was made on mains power: on battery, the same runs vary more and slow down as the battery drains, so A/Bs wait for mains. The baseline was also run once on battery, as this laptop is set up when unplugged (power plan "Silent"), while the battery fell from 46% to 35%.
@@ -132,7 +155,7 @@ Every comparison above was made on mains power: on battery, the same runs vary m
 
 ## Not covered, and open
 
-- **GPU contention with staggered starts:** NLLB slows while other sessions' ASR, emotion2vec+ and TTS share the GPU. The final translation pass is the largest step users wait on at 8 sessions. Reordering NLLB doesn't help (B2), so the lever left is the capacity limit (B4).
+- **GPU contention with staggered starts:** NLLB slows while other sessions' ASR, emotion2vec+ and TTS share the GPU. The final translation pass is the largest step users wait on at 8 sessions. Reordering NLLB doesn't help (B2). What does is fewer partials under load (B5) and the capacity limit (B4).
 - **Emotion-faithful MT data:** a local 8B LLM fell short of the NLLB teacher on round-trip meaning and emotion (#30); a stronger model or Hindi speakers are needed.
 
 ## Files
@@ -144,3 +167,4 @@ Every comparison above was made on mains power: on battery, the same runs vary m
 - **#32:** `apps/README.md`.
 - **#33:** `core/emotion/onnx_acoustic.cpp`, `emotion_stage.cpp`, `consistency_stage.cpp`, `ml/export/export_emotion2vec_onnx.py`, `tests/emotion/test_classifier_models.cpp`, docs.
 - **This report:** `docs/batching.md`, `apps/README.md`, `README.md`.
+- **#51:** `core/asr/partial_pacer.hpp`, `asr_stage.{hpp,cpp}`, `asr_engine.hpp`, `config/pipeline.engines.yaml`, `tests/asr/test_asr.cpp`, `tests/support/test_context.hpp`, docs.

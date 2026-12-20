@@ -169,7 +169,31 @@ Each client gets one live session, the same threaded graph as `live` (`core/serv
   | 10 | 11.2–11.6 / 9.7–11.7 GB | 1,802–2,422 / 1,262–1,282 ms | 3,582 / 2,038 ms | 2.32–2.49 / 2.64–2.68 |
   | 12 | 11.6–11.7 / 11.5–11.7 GB | **4,488–4,628** / 1,662–1,672 ms | 5,920 / 3,099 ms | 2.17–2.22 / **3.00–3.08** |
 
-  - **With whisper small, about 8 sessions fit here.** Up to 8 it serves as many utterances per
+  That table is from before partials were paced. With `asr.partial_max_busy` (0.2 in the engines
+  config), a live session's partial decodes take at most that share of its time: after a partial
+  that took d, the next waits 4d. Whisper small, pacing off against 0.2 and 0.1, two blocks with
+  the order reversed, 4 synchronized rounds and 2 staggered per cell:
+
+  | Sessions | First audio p50 sync, off / 0.2 / 0.1 | Staggered, off / 0.2 / 0.1 | Utterances/s sync, off / 0.2 / 0.1 |
+  |---|---|---|---|
+  | 10 | 1,812–1,912 / 1,422–1,562 / 1,190–1,424 ms | 2,942–3,362 / 3,070–3,160 / 2,132–2,220 ms | 2.48–2.51 / 2.49–2.64 / 2.63–2.69 |
+  | 12 | 4,188–4,748 / **2,114–2,214** / 1,742–2,652 ms | 5,462–5,464 / 3,992–4,008 / 3,102–3,272 ms | 2.36–2.41 / 2.63–2.79 / 2.69–3.03 |
+
+  - **Partials were small's cost.** Each one re-decodes the utterance so far and starts a draft
+    translation, and a session's decodes run one at a time, so a slow partial holds up the final
+    behind it. At 10 sessions, partials every 1.5 s instead of 0.5 s cut first audio from 1.8 to
+    1.1–1.3 s p50 and the translation stage's work by 80% (`docs/batching.md`, B5). A fixed 1.5 s
+    would slow the captions of a session alone, so the pacer spaces partials only once they slow
+    down.
+  - **0.2 leaves a session alone as it was.** In real time on the GPU it skipped one partial in 7
+    runs of jfk.wav and none in 3 of the three sentences: jfk.wav 377–406 ms end to end p95
+    against 381–406 ms unpaced, the sentences 646–647 ms against 647 ms. 0.1 was faster under
+    load, but alone it skipped partials in every run and jfk.wav rose to 496–508 ms.
+  - **Base on the CPU is not paced** (`cpu_partial_max_busy: 0`): its partials take ~150 ms even
+    alone, so 0.2 skipped 4–6 per input there.
+  - **With paced partials, whisper small serves about 10 sessions here**, at the first audio it
+    had at 8 unpaced. Base was not re-measured with pacing.
+  - **Unpaced, whisper small fit about 8 sessions.** Up to 8 it serves as many utterances per
     second as base, with first audio about 30% later at 6 and 8 sessions. At 10 its peak memory
     reaches 11.2–11.6 GB of the card's 11.9. At 12 first audio takes 4.5 s against base's 1.7 s,
     and throughput is 28% lower.
@@ -185,7 +209,7 @@ Each client gets one live session, the same threaded graph as `live` (`core/serv
     slows at once (ASR final decode 10 s and emotion fusion 17 s p50 in one run), as when the
     driver spills GPU memory into system memory. No allocation fails and no client is refused.
   - **Set `--max-sessions` from a load test on the server's own GPU**, at most what the table
-    shows before latency climbs: 8 here with small, 10–12 with base. Two ways of setting it from GPU
+    shows before latency climbs: 10 here with small and paced partials, 10–12 with base. Two ways of setting it from GPU
     memory were built and measured, and neither holds:
     - **Free memory, read as sessions load:** memory the engines cached in a busy round reads as
       used, so 5 of 8 clients were refused in a round that fit. Connections arriving together all

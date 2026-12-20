@@ -116,6 +116,16 @@ stages:
       audio_ctx: auto         # encoder window sized to the utterance, >= 10 s (0 = full 30 s)
       partial_interval_ms: 500
       min_partial_ms: 1000
+      # Partials at most 20% of a live session's time: after a partial that took d, the next waits
+      # 4d. Alone on the GPU a partial takes ~50 ms (1 skipped in 7 real-time runs of jfk.wav, at
+      # the same latency). On a server whose sessions share the GPU, decodes slow down and partials
+      # (each with a draft translation) space out: 12 sessions of whisper small, first audio p50
+      # 4.4 -> 2.1 s (apps/README.md, "How many sessions fit"). 0.1 skipped partials even alone,
+      # and jfk.wav's p95 rose by 100 ms. 0 = no pacing.
+      partial_max_busy: 0.2
+      # Base on the CPU takes ~150 ms per partial even alone, so 0.2 skipped 4-6 partials per
+      # input (jfk.wav p95 909-1008 -> 1008 ms, the three sentences' p50 958-1024 -> 860-877 ms).
+      cpu_partial_max_busy: 0       # base, with cpu_model_id: unpaced
       # Phase 5: the final decode starts 96 ms into the 160 ms endpoint hangover, on the audio so
       # far plus silence for the rest of it, and is used if no speech follows (dropped, with the
       # language it detected, if speech resumes). On jfk.wav end to end: p50 397 -> 348 ms, p95
