@@ -205,6 +205,30 @@ TEST(SessionPool, RefusesBeyondTheLimitAndBadRates) {
     EXPECT_EQ(pool.warm_ready(), 0u);  // --warm 0: nothing kept loaded
 }
 
+TEST(SessionPool, KeepsNoMoreWarmSessionsThanFreeSlots) {
+    // A warm session beyond the free slots could serve nobody, and on a GPU it loads beside the
+    // running sessions: with --warm N --max-sessions N, the first of N sessions to end loaded N
+    // replacements, past the card's memory.
+    const DemoInput demo = make_walkthrough_input();
+    SessionPool pool(pool_options(demo, "slots", 2, 2));
+    pool.start();
+    EXPECT_EQ(pool.warm(), 2u);
+    ASSERT_TRUE(eventually([&] { return pool.warm_ready() == 2; }, 60s));
+    RecordingChannel a, b;
+    const auto first = pool.open(a, demo.sample_rate);
+    const auto second = pool.open(b, demo.sample_rate);
+    EXPECT_EQ(pool.warm(), 0u);
+    pool.close(first);
+    EXPECT_EQ(pool.warm(), 1u);  // one slot free: one replacement
+    pool.close(second);
+    EXPECT_EQ(pool.warm(), 2u);
+    ASSERT_TRUE(eventually([&] { return pool.warm_ready() == 2; }, 60s));
+
+    SessionPool capped(pool_options(demo, "capped", 1, 3));  // --warm 3 --max-sessions 1
+    capped.start();
+    EXPECT_EQ(capped.warm(), 1u);
+}
+
 TEST(SessionPool, StopEndsStreamsStillHeldByTransports) {
     const DemoInput demo = make_walkthrough_input();
     SessionPool pool(pool_options(demo, "stop", 1, 1));

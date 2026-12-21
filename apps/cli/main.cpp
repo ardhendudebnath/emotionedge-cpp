@@ -396,7 +396,7 @@ int cmd_serve(const Args& args) {
     }
 #endif
     std::printf("serving %s: one live session per client, up to %zu at a time, %zu kept loaded. Ctrl+C stops.\n",
-                o.config.generic_string().c_str(), o.max_sessions, o.warm_sessions);
+                o.config.generic_string().c_str(), o.max_sessions, std::min(o.warm_sessions, o.max_sessions));
     std::signal(SIGINT, on_serve_interrupt);
     std::signal(SIGTERM, on_serve_interrupt);
     while (!g_serve_stop.load()) std::this_thread::sleep_for(std::chrono::milliseconds(200));

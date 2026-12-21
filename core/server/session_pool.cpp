@@ -254,9 +254,18 @@ void SessionStream::wait() { impl_->wait(); }
 struct SessionPool::Impl {
     explicit Impl(Options o) : options(std::move(o)) {}
 
-    /// Keeps options.warm_sessions sessions loading or loaded. Called with mu held.
+    /// Keeps options.warm_sessions sessions loading or loaded, but no more than the free slots,
+    /// so that the sessions in memory stay within max_sessions. Called with mu held.
+    ///
+    /// A warm session beyond the free slots could serve nobody: that client would be refused.
+    /// It would still load beside the running sessions, though. With --warm N --max-sessions N,
+    /// the first of N sessions to end loaded N replacements next to the N - 1 still running,
+    /// past the GPU's memory. The driver put the overflow in system RAM, and the clients that
+    /// took those sessions found every model slow: 7.7-12.3 s to first audio at 10 sessions,
+    /// against 1.7 s capped (apps/README.md, "Sessions are kept warm").
     void replenish() {
-        while (warm.size() < options.warm_sessions) {
+        const std::size_t free_slots = options.max_sessions > active.size() ? options.max_sessions - active.size() : 0;
+        while (warm.size() < std::min(options.warm_sessions, free_slots)) {
             try {
                 warm.push_back(std::make_unique<LiveSession>(options));
             } catch (const std::exception& e) {
@@ -351,6 +360,12 @@ void SessionPool::close(const std::shared_ptr<SessionStream>& stream) {
 std::size_t SessionPool::active() const {
     const std::lock_guard<std::mutex> lock(impl_->mu);
     return impl_->active.size();
+}
+
+std::size_t SessionPool::warm() const {
+    const std::lock_guard<std::mutex> lock(impl_->mu);
+    return static_cast<std::size_t>(
+        std::count_if(impl_->warm.begin(), impl_->warm.end(), [](const auto& s) { return !s->finished(); }));
 }
 
 std::size_t SessionPool::warm_ready() const {

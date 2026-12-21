@@ -65,7 +65,8 @@ private:
 /// - At most max_sessions clients at once.
 /// - Loading a session's models takes seconds, so warm_sessions are kept loaded. A client takes
 ///   one and is ready at once. A replacement loads when a session ends: loading one during a
-///   session slowed it (300-450 ms on the p95 of half the runs, on jfk.wav).
+///   session slowed it (300-450 ms on the p95 of half the runs, on jfk.wav). No more are kept
+///   than there are free slots, so the sessions in memory stay within max_sessions.
 /// - A session serves one client only: it learns that speaker (voice print, emotion state,
 ///   closed-loop correction).
 /// - Sessions take speech at 16 kHz; streams resample other rates on the way in.
@@ -79,8 +80,8 @@ public:
         /// that serve one request at a time batch up to this many requests on a GPU, or keep this
         /// many replicas (Services::sessions).
         std::size_t max_sessions = 1;
-        /// Sessions kept loaded for the next clients, on top of max_sessions in memory.
-        /// 0 = load on connect (seconds before ready).
+        /// Sessions kept loaded for the next clients, at most the free slots (max_sessions less
+        /// the running sessions). 0 = load on connect (seconds before ready).
         std::size_t warm_sessions = 1;
         int output_rate = 24000;
     };
@@ -113,6 +114,8 @@ public:
     void close(const std::shared_ptr<SessionStream>& stream);
 
     [[nodiscard]] std::size_t active() const;
+    /// Warm sessions, loaded or still loading.
+    [[nodiscard]] std::size_t warm() const;
     /// Warm sessions whose models are loaded, waiting for a client.
     [[nodiscard]] std::size_t warm_ready() const;
     [[nodiscard]] const Options& options() const noexcept;

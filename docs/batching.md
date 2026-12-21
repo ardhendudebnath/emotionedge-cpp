@@ -15,7 +15,7 @@ All latency figures come from the real engines on one laptop (RTX 5070 Ti laptop
 |---|---|---|---|
 | B1 | Do decode caps cut translations short? | Yes, silently: a flat 256-token cap on finals, and loops in 19 of 44 source languages. Limits now scale with the source, every cut is reported, and cut or looping finals are retried. | #28, #34 |
 | — | Where does time go with N sessions? | Load harness and baseline: throughput peaks at 10 sessions. | #29, #31 |
-| B4 | How many sessions fit in GPU memory? | About 10 on 12 GB with whisper small and paced partials (B5), 10–12 with base. Two automatic limits were built and measured, and both were wrong. `--max-sessions` is set from a load test. | #32 |
+| B4 | How many sessions fit in GPU memory? | About 10 on 12 GB with whisper small and paced partials (B5), 10–12 with base. Two automatic limits were built and measured, and both were wrong. `--max-sessions` is set from a load test. Warm sessions now count against it: their replacements had overflowed the card. | #32, #52 |
 | B3 | Do the models get in each other's way? | Yes; emotion2vec+ is the largest GPU user under load. It is now batched across sessions. Thinning its partial estimates was ruled out. | #31, #33 |
 | B2 | Do finals wait behind drafts? | Yes, when sessions start at different times. Two ways of reordering NLLB's work were measured: one helped the median but hurt the tail, the other was worse. Neither ships; arrival order stays. | this report |
 | B5 | What do whisper small's partials cost under load? | Most of its capacity: each re-decodes the utterance and starts a draft translation. Partials are now paced by their decode time on the GPU: 12 sessions, first audio 4.4 → 2.1 s p50, a session alone as before. Skipping partials whose audio was late helped less and was dropped. | #51 |
@@ -72,6 +72,10 @@ Busy time per stage at 8 synchronized sessions, against 1 session:
   - **Counting sessions measured idle at start:** it measured ~400 MiB per session and allowed 15–17. A running session needs ~0.45 GB more, because the shared engines' allocators grow with how many sessions run at once. 12 sessions then reached 5–6 s first audio.
 - **Result:** `--max-sessions` stays the control. Set it from a load test on the server's GPU: 8 here with whisper small, 10–12 with base. `apps/README.md` explains how.
 - **Re-measured with whisper small (2026-12-20, `098e484`):** small, now the GPU's default, against base at 1, 6, 8, 10 and 12 sessions, the two alternating. Up to 8 sessions small serves as many utterances per second as base, with first audio about 30% later. At 12 it takes 4.5 s to first audio against 1.7 s, and serves 2.2 utterances/s against 3.0. Base still gains at 12 sessions now (against 2.4–2.7 utterances/s and 3.2–5.1 s in the November baseline), with emotion2vec+ batched and other changes since. The table is in `apps/README.md`.
+- **Warm replacements overflowed the card (#52):** when the first session of a full server ended, the pool loaded every `--warm` replacement at once beside the sessions still running: 2N − 1 sessions with `--warm N --max-sessions N`.
+  - The overflow went to system RAM (Windows' shared GPU memory: 1.0–1.3 GB at 10 sessions, 3.7 GB at 12). It stayed with the sessions loaded into it, and the next round on them waited 7.7–12.3 s for first audio at 10 sessions and 11.4–12.5 s at 12.
+  - Earlier load tests ended on the staggered round, so this never showed.
+  - The pool now keeps no more warm sessions than free slots. The next round then got 1.7 s at 10 and 2.1–2.3 s at 12, as the first did. Staggered rounds improved too: p95 4.9–7.4 → 3.8–4.7 s at 10 sessions.
 
 ## B3: models contending for the GPU (#31, #33)
 
@@ -168,3 +172,4 @@ Every comparison above was made on mains power: on battery, the same runs vary m
 - **#33:** `core/emotion/onnx_acoustic.cpp`, `emotion_stage.cpp`, `consistency_stage.cpp`, `ml/export/export_emotion2vec_onnx.py`, `tests/emotion/test_classifier_models.cpp`, docs.
 - **This report:** `docs/batching.md`, `apps/README.md`, `README.md`.
 - **#51:** `core/asr/partial_pacer.hpp`, `asr_stage.{hpp,cpp}`, `asr_engine.hpp`, `config/pipeline.engines.yaml`, `tests/asr/test_asr.cpp`, `tests/support/test_context.hpp`, docs.
+- **#52:** `core/server/session_pool.{hpp,cpp}`, `apps/cli/main.cpp`, `tests/server/test_session_pool.cpp`, docs.
