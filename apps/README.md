@@ -92,6 +92,32 @@ Each client gets one live session, the same threaded graph as `live` (`core/serv
 
   The warm medians match the cold ones, with a wider spread. Loading the replacement during the
   next session instead added 300–450 ms to the p95 of half the connections.
+
+  No more are kept warm than there are free slots (`--max-sessions` less the running sessions).
+  Before, the first session to end in a full server loaded every `--warm` replacement at once,
+  beside the sessions still running. With `--warm N --max-sessions N` that went past the GPU's
+  memory, and the driver put the overflow in system RAM. It stayed with the sessions loaded into
+  it, so the next clients found every model slow: at 10 sessions, ASR final decode took 1.1–3.9 s
+  p50 against 0.3–0.4 s. Whisper small, jfk.wav, each arm a fresh server with `--warm N
+  --max-sessions N` and three rounds: synchronized, staggered (sessions end one by one while the
+  others run), then synchronized on the sessions loaded during the staggered round. Two blocks
+  with the order reversed (2026-12-21):
+
+  | Sessions | Staggered first audio p50, before / capped | Staggered p95 | Next synchronized round, p50 | GPU memory in system RAM after the staggered round |
+  |---|---|---|---|---|
+  | 8 | 2,222–2,922 / 2,272–2,560 ms | 3,622–3,642 / 2,922–3,042 ms | 1,343–1,512 / 1,342–1,472 ms | 0.1 / 0.1 GB |
+  | 10 | 3,372–3,462 / 2,420–3,132 ms | 4,908–7,428 / 3,792–4,692 ms | **7,650–12,290** / 1,652–1,662 ms | 1.0–1.3 / 0.1 GB |
+  | 12 | 4,794–5,210 / 3,912–4,751 ms | 10,358–13,164 / 5,462–6,974 ms | **11,400–12,532** / 2,072–2,294 ms | 3.7 / 0.1 GB |
+
+  - **The first synchronized round runs the same code in both arms:** 1,322–1,652 ms p50 at 8
+    and 10 sessions, 2,242–2,882 ms at 12. Its spread is the noise.
+  - **System RAM here is Windows' shared GPU memory** on the discrete GPU (`\GPU Adapter
+    Memory(*)\Shared Usage`). nvidia-smi counts only the card's own memory, so there a spill
+    reads as less memory for the same sessions: 8.7–9.0 GB loaded before the next round at 10
+    sessions, against 9.6 GB capped.
+  - **The spill went back** once the sessions holding it ended.
+  - **Earlier load tests ended on the staggered round**, so the next round's collapse never
+    showed. Their staggered figures (below) include the overflow.
 - **Sessions are never reused.** A session learns its speaker: the voice print, the emotion
   state, the closed-loop correction. When the connection ends, its session is discarded.
 
@@ -109,8 +135,8 @@ Each client gets one live session, the same threaded graph as `live` (`core/serv
     1 s partial estimates (below).
 
   A session still holds its own state: its voice print, emotion state and decoder buffers.
-  `--max-sessions` refuses connections beyond the limit; warm sessions come on top of it.
-  `--warm 0` loads on connect instead.
+  `--max-sessions` refuses connections beyond the limit, and warm sessions count against it:
+  no more are kept than there are free slots. `--warm 0` loads on connect instead.
 
   On the real engines (RTX 5070 Ti, jfk.wav, `--max-sessions 3`), against each session loading
   its own models:
@@ -208,6 +234,9 @@ Each client gets one live session, the same threaded graph as `live` (`core/serv
     was batched), 14 sessions reached 6.5–24.7 s first audio and 16 reached 36 s: every model
     slows at once (ASR final decode 10 s and emotion fusion 17 s p50 in one run), as when the
     driver spills GPU memory into system memory. No allocation fails and no client is refused.
+    Windows shows the spill as shared GPU memory: with whisper small, a synchronized round of 12
+    sessions put 0.6–0.7 GB there at its busiest, and one of 10 sessions 0.1–0.2 GB ("Sessions
+    are kept warm", above).
   - **Set `--max-sessions` from a load test on the server's own GPU**, at most what the table
     shows before latency climbs: 10 here with small and paced partials, 10–12 with base. Two ways of setting it from GPU
     memory were built and measured, and neither holds:

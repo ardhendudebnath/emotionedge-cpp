@@ -653,6 +653,9 @@ unpacked `libc.so` and `libm.so` linker scripts at the copy.
        base), so `--max-sessions` comes from a load test;
      - partials paced by their decode time under load: 12 sessions of whisper small, first audio
        4.4 → 2.1 s p50, a session alone as before;
+     - warm sessions kept within `--max-sessions`: their replacements no longer overflow the
+       GPU into system RAM, where 10 sessions loaded during a staggered round took 7.7–12.3 s to
+       first audio, against 1.7 s now;
      - emotion2vec+ batched across sessions;
    - the runtime on 64-bit ARM, the Jetson class of board: stand-in engines, built and tested
      natively in CI and cross-compiled (see "64-bit ARM");
