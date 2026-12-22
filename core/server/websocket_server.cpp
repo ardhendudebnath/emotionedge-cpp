@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <stdexcept>
@@ -95,25 +96,70 @@ private:
     ix::WebSocket& ws_;
 };
 
-/// One connection: its channel lives as long as its stream does.
+/// One connection's session: its socket and its channel live as long as its stream does.
 struct Client {
-    explicit Client(ix::WebSocket& ws) : channel(ws) {}
+    explicit Client(std::shared_ptr<ix::WebSocket> socket) : ws(std::move(socket)), channel(*ws) {}
+    std::shared_ptr<ix::WebSocket> ws;
     WebSocketChannel channel;
     std::shared_ptr<SessionStream> stream;
+};
+
+/// IXWebSocket's server, plus a call on the connection's own thread once IXWebSocket has finished
+/// with the connection.
+///
+/// Sessions end there and not on the Close message. That one comes with the socket's state mutex
+/// held and, if the client was killed, with the socket still marked open:
+/// - Ending a session joins the thread that sends its output. If that thread was just failing to
+///   send to the dead socket, it waited for the mutex, and neither ever finished.
+/// - For as long as the session took to end, stop() ran into the case that stop_all() handles.
+class ConnectionServer final : public ix::WebSocketServer {
+public:
+    using OnEnd = std::function<void(const std::string& id)>;
+
+    ConnectionServer(int port, const std::string& host, OnEnd on_end)
+        : ix::WebSocketServer(port, host), on_end_(std::move(on_end)) {}
+
+    /// Closes every connection and joins its thread.
+    ///
+    /// IXWebSocket's stop() can find a client open just as the client's own thread closes it. It
+    /// then marks the closed socket as closing, fails to say goodbye on it, and reports that to a
+    /// callback the client's thread has already cleared: std::bad_function_call, with the other
+    /// clients still connected. The client it threw for has left and is skipped from then on, so
+    /// each new call gets further, and the last one to the end.
+    void stop_all() {
+        for (;;) {
+            try {
+                stop();
+                return;
+            } catch (const std::bad_function_call&) {
+                log::debug("websocket: a client left while the server was closing it; stopping the rest");
+            }
+        }
+    }
+
+private:
+    void handleConnection(std::unique_ptr<ix::Socket> socket, std::shared_ptr<ix::ConnectionState> state) override {
+        handleUpgrade(std::move(socket), state);  // returns when the connection has closed
+        on_end_(state->getId());
+        state->setTerminated();  // this thread can be joined
+    }
+
+    OnEnd on_end_;
 };
 
 }  // namespace
 
 struct WebSocketServer::Impl {
     Impl(SessionPool& p, std::string h, int pt, ServerSecurity s)
-        : pool(p), host(std::move(h)), port(pt), security(std::move(s)), server(pt, host) {}
+        : pool(p), host(std::move(h)), port(pt), security(std::move(s)),
+          server(pt, host, [this](const std::string& id) { close(id); }) {}
 
-    void on_message(const std::shared_ptr<ix::ConnectionState>& state, ix::WebSocket& ws,
+    void on_message(const std::string& id, const std::shared_ptr<ix::WebSocket>& ws,
                     const ix::WebSocketMessagePtr& msg) {
         switch (msg->type) {
-        case ix::WebSocketMessageType::Open: open(state->getId(), ws, msg->openInfo); break;
+        case ix::WebSocketMessageType::Open: open(id, ws, msg->openInfo); break;
         case ix::WebSocketMessageType::Message: {
-            const std::shared_ptr<Client> c = find(state->getId());
+            const std::shared_ptr<Client> c = find(id);
             if (c == nullptr) return;
             if (msg->binary) {
                 c->stream->audio(msg->str);
@@ -123,17 +169,15 @@ struct WebSocketServer::Impl {
             if (control.is_object() && control.value("type", "") == "end") {
                 c->stream->end();
             } else {
-                ws.sendText(error_json("unknown message; send audio as binary PCM, or {\"type\": \"end\"}"));
+                ws->sendText(error_json("unknown message; send audio as binary PCM, or {\"type\": \"end\"}"));
             }
             break;
         }
-        case ix::WebSocketMessageType::Close:
-        case ix::WebSocketMessageType::Error: close(state->getId()); break;
-        default: break;
+        default: break;  // Close, too: see ConnectionServer
         }
     }
 
-    void open(const std::string& id, ix::WebSocket& ws, const ix::WebSocketOpenInfo& info) {
+    void open(const std::string& id, const std::shared_ptr<ix::WebSocket>& ws, const ix::WebSocketOpenInfo& info) {
         if (!security.token.empty()) {
             // The header from programs; ?token= from browsers, which cannot set it.
             std::string presented;
@@ -142,8 +186,8 @@ struct WebSocketServer::Impl {
             }
             if (presented.empty()) presented = query_value(info.uri, "token");
             if (!token_matches(security.token, presented)) {
-                ws.sendText(error_json("unauthorized: this server needs a valid token"));
-                ws.close(1008, "unauthorized");  // 1008: policy violation
+                ws->sendText(error_json("unauthorized: this server needs a valid token"));
+                ws->close(1008, "unauthorized");  // 1008: policy violation
                 log::warn("websocket: refused connection ", id, ": no valid token");
                 return;
             }
@@ -154,8 +198,8 @@ struct WebSocketServer::Impl {
             client->stream = pool.open(client->channel, rate);
         } catch (const SessionPool::Refused& refused) {
             const std::string reason = refused.what();
-            ws.sendText(error_json(reason));
-            ws.close(1013, reason.substr(0, 120));  // 1013: try again later; reasons are <= 123 bytes
+            ws->sendText(error_json(reason));
+            ws->close(1013, reason.substr(0, 120));  // 1013: try again later; reasons are <= 123 bytes
             return;
         }
         {
@@ -171,6 +215,7 @@ struct WebSocketServer::Impl {
         return it == clients.end() ? nullptr : it->second;
     }
 
+    /// The connection has ended: so does its session, if it had one.
     void close(const std::string& id) {
         std::shared_ptr<Client> c;
         {
@@ -188,7 +233,7 @@ struct WebSocketServer::Impl {
     std::string host;
     int port;
     ServerSecurity security;
-    ix::WebSocketServer server;
+    ConnectionServer server;
     std::mutex mu;
     std::map<std::string, std::shared_ptr<Client>> clients;  ///< by ix::ConnectionState id
     bool started = false;
@@ -217,9 +262,14 @@ void WebSocketServer::start() {
 #endif
     }
     g.server.disablePerMessageDeflate();
-    g.server.setOnClientMessageCallback(
-        [impl = impl_.get()](std::shared_ptr<ix::ConnectionState> state, ix::WebSocket& ws, const ix::WebSocketMessagePtr& msg) {
-            impl->on_message(state, ws, msg);
+    g.server.setOnConnectionCallback(
+        [impl = impl_.get()](std::weak_ptr<ix::WebSocket> weak, std::shared_ptr<ix::ConnectionState> state) {
+            const std::shared_ptr<ix::WebSocket> ws = weak.lock();
+            if (ws == nullptr) return;
+            // Weak: the socket owns this callback.
+            ws->setOnMessageCallback([impl, weak, id = state->getId()](const ix::WebSocketMessagePtr& msg) {
+                if (const std::shared_ptr<ix::WebSocket> socket = weak.lock()) impl->on_message(id, socket, msg);
+            });
         });
     const auto [ok, error] = g.server.listen();
     if (!ok) throw std::runtime_error("cannot listen on " + g.host + ":" + std::to_string(g.port) + ": " + error);
@@ -235,7 +285,7 @@ void WebSocketServer::stop() {
         all.swap(impl_->clients);
     }
     for (auto& [id, c] : all) impl_->pool.close(c->stream);  // joins the stream before its channel goes
-    impl_->server.stop();
+    impl_->server.stop_all();
     impl_->started = false;
 }
 

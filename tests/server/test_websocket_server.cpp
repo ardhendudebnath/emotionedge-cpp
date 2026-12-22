@@ -4,6 +4,7 @@
 #include <gtest/gtest.h>
 
 #include <ixwebsocket/IXNetSystem.h>
+#include <ixwebsocket/IXSocket.h>
 #include <ixwebsocket/IXWebSocket.h>
 #include <nlohmann/json.hpp>
 
@@ -39,8 +40,20 @@ struct Served {
     int port = 0;
 };
 
-/// A server on the first free port from 18765, with the stand-in engines and a word script for
-/// the scripted ASR.
+/// Puts a server on `s.pool`, on the first free port from 18765; none if they are all taken.
+void listen(Served& s, const ServerSecurity& security = {}) {
+    for (s.port = 18765; s.port < 18805; ++s.port) {
+        auto server = std::make_unique<WebSocketServer>(*s.pool, "127.0.0.1", s.port, security);
+        try {
+            server->start();
+            s.server = std::move(server);
+            return;
+        } catch (const std::runtime_error&) {
+        }
+    }
+}
+
+/// A server with the stand-in engines and a word script for the scripted ASR.
 Served start_server(const fs::path& script, std::size_t max_sessions, std::size_t warm_sessions = 1,
                     const ServerSecurity& security = {}) {
     SessionPool::Options o;
@@ -53,15 +66,7 @@ Served start_server(const fs::path& script, std::size_t max_sessions, std::size_
     Served s;
     s.pool = std::make_unique<SessionPool>(o);
     s.pool->start();
-    for (s.port = 18765; s.port < 18805; ++s.port) {
-        auto server = std::make_unique<WebSocketServer>(*s.pool, "127.0.0.1", s.port, security);
-        try {
-            server->start();
-            s.server = std::move(server);
-            return s;
-        } catch (const std::runtime_error&) {
-        }
-    }
+    listen(s, security);
     return s;
 }
 
@@ -135,6 +140,29 @@ private:
     std::vector<json> events_;
     std::size_t audio_bytes_ = 0;
     bool closed_ = false;
+};
+
+/// A client that is killed: its connection drops with no closing handshake (Client above always
+/// makes one).
+class KilledClient {
+public:
+    explicit KilledClient(int port) {
+        ix::initNetSystem();
+        const auto never = [] { return false; };
+        std::string error;
+        connected_ = socket_.init(error) && socket_.connect("127.0.0.1", port, error, never) &&
+                     socket_.writeBytes("GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\n"
+                                        "Connection: Upgrade\r\nSec-WebSocket-Version: 13\r\n"
+                                        "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n",
+                                        never) &&
+                     socket_.readLine(never).second.rfind("HTTP/1.1 101", 0) == 0;
+    }
+    [[nodiscard]] bool connected() const { return connected_; }
+    void kill() { socket_.close(); }
+
+private:
+    ix::Socket socket_;
+    bool connected_ = false;
 };
 
 template <typename Pred>
@@ -269,6 +297,34 @@ TEST(WebSocketServer, AsksForTheToken) {
         Client program(url, {{"Authorization", "Bearer s3cret"}});
         EXPECT_TRUE(program.wait_for("ready", 60s));
         EXPECT_EQ(s.pool->active(), 2u);
+    }
+}
+
+// Ctrl+C just after clients were killed, while the server is still ending their sessions. stop()
+// used to throw std::bad_function_call then, or never return if a session was just sending to its
+// dead client.
+TEST(WebSocketServer, StopsWhileClientsDisconnect) {
+    constexpr std::size_t kClients = 3;
+    const DemoInput demo = make_walkthrough_input();
+    Served s = start_server(write_script(demo, "stop"), kClients, 0);
+    for (int round = 0; round < 5; ++round) {
+        SCOPED_TRACE("round " + std::to_string(round));
+        ASSERT_NE(s.server, nullptr) << "no free port in 18765-18804";
+        std::vector<std::unique_ptr<KilledClient>> clients;
+        for (std::size_t i = 0; i < kClients; ++i) {
+            clients.push_back(std::make_unique<KilledClient>(s.port));
+            ASSERT_TRUE(clients.back()->connected());
+        }
+        ASSERT_TRUE(eventually([&] { return s.pool->active() == kClients; }, 60s));
+
+        for (const auto& c : clients) c->kill();
+        // A session leaves the pool as the server begins to close it: stop in the middle of that.
+        while (s.pool->active() == kClients) std::this_thread::yield();
+        EXPECT_NO_THROW(s.server->stop());
+        EXPECT_EQ(s.pool->active(), 0u);
+
+        s.server.reset();
+        listen(s);
     }
 }
 
