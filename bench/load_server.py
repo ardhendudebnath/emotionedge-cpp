@@ -13,6 +13,7 @@ apps/web/stream_wav.py does:
   translated audio after its translation, when no earlier translation was still playing;
 - final caption: from the end of an utterance to its final translation;
 - caption gap: the longest wait between an utterance's caption updates (drafts, then the final);
+- ready: from connecting to the server's `ready` (seconds when its session is still loading);
 - the server's own end to end (from the session export), and whether it was refused.
 Per N and round: p50/p95 over every client's utterances, utterances translated per second while
 the clients ran, per-stage latency (median client) and each stage's busy time summed over every
@@ -57,10 +58,11 @@ async def client(index: int, delay: float, rate: int, frames: bytes, url: str, t
 
     await asyncio.sleep(delay)
     out: dict = {"client": index, "refused": None, "error": None, "first_audio_ms": [], "final_ms": [],
-                 "caption_gap_ms": [], "utterances": 0, "server_e2e": None, "truncated": 0}
+                 "caption_gap_ms": [], "utterances": 0, "server_e2e": None, "truncated": 0, "ready_ms": None}
     events: list[dict] = []
     first_audio_after: dict[int, float] = {}
     url = url + ("&" if "?" in url else "?") + f"rate={rate}"
+    connecting = time.monotonic()
     try:
         async with websockets.connect(url, max_size=None, open_timeout=timeout) as ws:
             ready = json.loads(await asyncio.wait_for(ws.recv(), timeout))
@@ -68,6 +70,7 @@ async def client(index: int, delay: float, rate: int, frames: bytes, url: str, t
                 out["refused"] = ready.get("message", str(ready))
                 return out
             start = time.monotonic()
+            out["ready_ms"] = 1000.0 * (start - connecting)
             out["started"] = time.time()
 
             async def send() -> None:
@@ -230,6 +233,8 @@ async def run_once(n: int, args, rate: int, frames: bytes) -> dict:
     for key in ("first_audio_ms", "final_ms", "caption_gap_ms"):
         values = [v for c in served for v in c[key]]
         row[key] = {"n": len(values), "p50": pct(values, 0.5), "p95": pct(values, 0.95)}
+    ready = [c["ready_ms"] for c in served]
+    row["ready_ms"] = {"n": len(ready), "p50": pct(ready, 0.5), "max": max(ready) if ready else None}
     e2e = [c["server_e2e"]["p50_ms"] for c in served if c["server_e2e"]]
     row["server_e2e_p50_ms_median_client"] = statistics.median(e2e) if e2e else None
     stages: dict[str, list[float]] = {}
@@ -278,7 +283,7 @@ async def main() -> int:
     rate, frames = load_wav(args.wav)
     rows = []
     print("clients start   round refused  utt/s  first audio p50/p95  final caption p50/p95  caption gap p95  "
-          "NLLB final wait p50/p95 run p50  GPU MiB loaded/peak util%")
+          "NLLB final wait p50/p95 run p50  GPU MiB loaded/peak util%  ready p50/max")
     for n in args.clients:
         for r in range(args.rounds):
             row = await run_once(n, args, rate, frames)
@@ -291,7 +296,8 @@ async def main() -> int:
                   f"{fmt(row['final_ms']['p50']):>11s}/{fmt(row['final_ms']['p95']):<10s}  "
                   f"{fmt(row['caption_gap_ms']['p95']):>15s}  "
                   f"{fmt(nf.get('wait_p50_ms')):>15s}/{fmt(nf.get('wait_p95_ms')):<5s} {fmt(nf.get('run_p50_ms')):>7s}  "
-                  f"{fmt(g.get('loaded_mib')):>10s}/{fmt(g.get('peak_mib')):<6s} {g.get('mean_util_pct', '-')}", flush=True)
+                  f"{fmt(g.get('loaded_mib')):>10s}/{fmt(g.get('peak_mib')):<6s} {g.get('mean_util_pct', '-'):>5}  "
+                  f"{fmt(row['ready_ms']['p50']):>5s}/{fmt(row['ready_ms']['max'])}", flush=True)
             if row["stage_p50_ms_median_client"]:
                 print("        stage p50 ms (median client): " + ", ".join(
                     f"{k} {v:.0f}" for k, v in row["stage_p50_ms_median_client"].items()), flush=True)

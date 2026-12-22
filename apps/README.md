@@ -118,6 +118,33 @@ Each client gets one live session, the same threaded graph as `live` (`core/serv
   - **The spill went back** once the sessions holding it ended.
   - **Earlier load tests ended on the staggered round**, so the next round's collapse never
     showed. Their staggered figures (below) include the overflow.
+
+  The shared models stay loaded while the server runs. A session lets go of its engines when its
+  pipeline finishes, seconds before its client has heard the last of its speech and disconnects.
+  A full server keeps no warm session, so when its sessions finished together, nothing held the
+  models any more. The server freed whisper, NLLB, Kokoro, emotion2vec+ and ECAPA, then loaded
+  them all again for the replacements. Now the pool keeps every model a session loads until it
+  stops. That adds no memory: at other times a warm or running session holds them anyway.
+  `--warm 0` still frees them when idle.
+
+  Whisper small, jfk.wav, each arm a fresh server with `--warm N --max-sessions N` and three
+  synchronized rounds 1 s apart. Clients in rounds 2–3 take the sessions loaded while the
+  previous round disconnected. Two blocks with the order reversed (2026-12-22):
+
+  | Sessions | Loads of each model per server, before / kept | `ready` after a round, before / kept | First audio p50, rounds 2–3 |
+  |---|---|---|---|
+  | 4 | 4 / 1 | 1.33–1.71 s / 1 ms | 700–759 / 738–840 ms |
+  | 12 | 3–4 / 1 | 2.38–2.65 s / 0.29–0.39 s | 2,022–3,900 / 1,672–2,282 ms |
+
+  - **First audio is the same within noise.** Round 1 runs the same code in both arms and spans
+    678–719 ms p50 at 4 sessions and 2,152–3,498 ms at 12. The kept arm's 4 sessions ran 20–90 ms
+    higher in every round, round 1 included. Throughput, GPU peak (11.6–11.9 GB at 12) and
+    system RAM in use for GPU memory (1.0–1.5 GB at its busiest) did not change.
+  - **At 12 sessions a round can miss the reload:** in one block, round 3 found the models still
+    held (`ready` in 2 ms). Whether every session had let go before the first replacement loaded
+    is down to timing.
+  - **The 0.3 s left at 12** is 12 replacements building their own state (whisper's decoder
+    state, warm-up decodes) at once.
 - **Sessions are never reused.** A session learns its speaker: the voice print, the emotion
   state, the closed-loop correction. When the connection ends, its session is discarded.
 

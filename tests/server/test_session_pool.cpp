@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -18,6 +19,7 @@
 
 #include "core/audio/resampler.hpp"
 #include "core/pipeline/demo.hpp"
+#include "core/runtime/shared_cache.hpp"
 #include "core/server/session_pool.hpp"
 
 namespace ee {
@@ -240,6 +242,39 @@ TEST(SessionPool, StopEndsStreamsStillHeldByTransports) {
     stream->wait();  // returns: the stream was stopped
     pool.close(stream);  // and closing it afterwards is harmless
     EXPECT_EQ(pool.active(), 0u);
+}
+
+TEST(SessionPool, KeepsTheSharedModelsLoadedFromStartToStop) {
+    // A full pool has no warm session, and its sessions let go of their models when their
+    // pipelines finish: on the real engines, a round of 12 that ended together freed every model
+    // and the next clients loaded them all again. The stand-in engines load no shared model, so
+    // a model of the test's own stands in for them.
+    const DemoInput demo = make_walkthrough_input();
+    SharedCache<std::string> cache;
+    int loads = 0;
+    const auto load = [&] {
+        ++loads;
+        return std::make_shared<std::string>("nllb");
+    };
+    SessionPool pool(pool_options(demo, "retain", 1, 1));
+    std::weak_ptr<std::string> watch = cache.get("nllb", load);
+    EXPECT_TRUE(watch.expired());  // not serving yet: freed with its last holder
+
+    pool.start();
+    for (int wave = 0; wave < 3; ++wave) {
+        const std::shared_ptr<std::string> session = cache.get("nllb", load);
+        watch = session;
+    }
+    EXPECT_EQ(loads, 2);  // once before start, once for all three waves
+    EXPECT_FALSE(watch.expired());
+
+    pool.stop();
+    EXPECT_TRUE(watch.expired());  // stopped: freed
+
+    SessionPool on_connect(pool_options(demo, "on-connect", 1, 0));  // --warm 0: freed when idle
+    on_connect.start();
+    watch = cache.get("nllb", load);
+    EXPECT_TRUE(watch.expired());
 }
 
 }  // namespace
