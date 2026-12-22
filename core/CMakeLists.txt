@@ -29,6 +29,7 @@ set(EE_RUNTIME_SOURCES
     runtime/model_registry.cpp
     runtime/params.cpp
     runtime/sha256.cpp
+    runtime/shared_cache.cpp
     runtime/stage_registry.cpp
     runtime/thread_util.cpp)
 set(EE_RUNTIME_DEPS ee::telemetry Threads::Threads)

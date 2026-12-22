@@ -67,6 +67,9 @@ private:
 ///   one and is ready at once. A replacement loads when a session ends: loading one during a
 ///   session slowed it (300-450 ms on the p95 of half the runs, on jfk.wav). No more are kept
 ///   than there are free slots, so the sessions in memory stay within max_sessions.
+/// - With warm_sessions, the shared models stay loaded from start() to stop(), also while no
+///   session holds them (ModelRetention): a full pool has no warm session to hold them between
+///   rounds. With none, they load on connect and are freed when idle.
 /// - A session serves one client only: it learns that speaker (voice print, emotion state,
 ///   closed-loop correction).
 /// - Sessions take speech at 16 kHz; streams resample other rates on the way in.
@@ -102,9 +105,10 @@ public:
     SessionPool(const SessionPool&) = delete;
     SessionPool& operator=(const SessionPool&) = delete;
 
-    /// Starts loading the warm sessions.
+    /// Starts loading the warm sessions, and keeps the models sessions load until stop().
     void start();
-    /// Ends every stream and warm session. Streams still held by transports stay valid (stopped).
+    /// Ends every stream and warm session, then lets go of the models. Streams still held by
+    /// transports stay valid (stopped).
     void stop();
 
     /// A stream for a new client whose speech comes at `client_rate` Hz. `out` must outlive it.

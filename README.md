@@ -656,6 +656,9 @@ unpacked `libc.so` and `libm.so` linker scripts at the copy.
      - warm sessions kept within `--max-sessions`: their replacements no longer overflow the
        GPU into system RAM, where 10 sessions loaded during a staggered round took 7.7–12.3 s to
        first audio, against 1.7 s now;
+     - the shared models kept loaded while the server runs: a full server no longer reloads them
+       all after a round, so the next clients get `ready` in 1 ms instead of 1.3–1.7 s (4
+       sessions) and in 0.3–0.4 s instead of 2.4–2.7 s (12);
      - emotion2vec+ batched across sessions;
    - the runtime on 64-bit ARM, the Jetson class of board: stand-in engines, built and tested
      natively in CI and cross-compiled (see "64-bit ARM");

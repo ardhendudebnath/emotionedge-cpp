@@ -76,6 +76,9 @@ Busy time per stage at 8 synchronized sessions, against 1 session:
   - The overflow went to system RAM (Windows' shared GPU memory: 1.0–1.3 GB at 10 sessions, 3.7 GB at 12). It stayed with the sessions loaded into it, and the next round on them waited 7.7–12.3 s for first audio at 10 sessions and 11.4–12.5 s at 12.
   - Earlier load tests ended on the staggered round, so this never showed.
   - The pool now keeps no more warm sessions than free slots. The next round then got 1.7 s at 10 and 2.1–2.3 s at 12, as the first did. Staggered rounds improved too: p95 4.9–7.4 → 3.8–4.7 s at 10 sessions.
+- **A full server reloaded every model after a round (perf/model-reloads):** a session lets go of its engines when its pipeline finishes, before its client disconnects. With no warm session (the pool full), a round that finished together freed every shared model, and the replacements loaded them all again: 3–4 loads of each model in one server's three rounds.
+  - Clients connecting 1 s later waited for that: `ready` 1.3–1.7 s at 4 sessions and 2.4–2.7 s at 12.
+  - The pool now keeps the models from start to stop (`ModelRetention`, `core/runtime/shared_cache.hpp`). That is one load per model, and `ready` takes 1 ms at 4 sessions, 0.3–0.4 s at 12 (the replacements' own state). First audio, throughput, GPU peak and spill are unchanged within noise.
 
 ## B3: models contending for the GPU (#31, #33)
 
@@ -173,3 +176,4 @@ Every comparison above was made on mains power: on battery, the same runs vary m
 - **This report:** `docs/batching.md`, `apps/README.md`, `README.md`.
 - **#51:** `core/asr/partial_pacer.hpp`, `asr_stage.{hpp,cpp}`, `asr_engine.hpp`, `config/pipeline.engines.yaml`, `tests/asr/test_asr.cpp`, `tests/support/test_context.hpp`, docs.
 - **#52:** `core/server/session_pool.{hpp,cpp}`, `apps/cli/main.cpp`, `tests/server/test_session_pool.cpp`, docs.
+- **perf/model-reloads:** `core/runtime/shared_cache.{hpp,cpp}`, `core/server/session_pool.{hpp,cpp}`, `bench/load_server.py` (`ready` delay), `tests/runtime/test_shared_cache.cpp`, `tests/server/test_session_pool.cpp`, docs.

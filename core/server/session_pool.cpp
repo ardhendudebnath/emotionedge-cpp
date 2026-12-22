@@ -18,6 +18,7 @@
 #include "core/pipeline/recorder.hpp"
 #include "core/pipeline/session.hpp"
 #include "core/runtime/log.hpp"
+#include "core/runtime/shared_cache.hpp"
 
 namespace ee {
 
@@ -295,6 +296,11 @@ struct SessionPool::Impl {
     std::deque<std::unique_ptr<LiveSession>> warm;      ///< ready, or loading
     std::vector<std::shared_ptr<SessionStream>> active;
     bool started = false;
+    /// With warm sessions, the models stay loaded while serving. Warm sessions hold them, but a
+    /// full pool has none, and its sessions let go when their pipelines finish: a round of 12
+    /// that ended together freed every model, and the next clients waited for all of them to load
+    /// again. With --warm 0 the models load on connect and are freed when idle, as asked.
+    ModelRetention::Guard models;
 };
 
 SessionPool::SessionPool(Options options) : impl_(std::make_unique<Impl>(std::move(options))) {}
@@ -304,10 +310,12 @@ SessionPool::~SessionPool() { stop(); }
 void SessionPool::start() {
     const std::lock_guard<std::mutex> lock(impl_->mu);
     impl_->started = true;
+    if (impl_->options.warm_sessions > 0 && !impl_->models.held()) impl_->models = ModelRetention::hold();
     impl_->replenish();
 }
 
 void SessionPool::stop() {
+    ModelRetention::Guard models;  // let go last, once the sessions below have stopped
     std::vector<std::shared_ptr<SessionStream>> active;
     std::deque<std::unique_ptr<LiveSession>> warm;
     {
@@ -315,6 +323,7 @@ void SessionPool::stop() {
         impl_->started = false;  // streams closing from here on are not replaced
         active.swap(impl_->active);
         warm.swap(impl_->warm);
+        models = std::move(impl_->models);
     }
     for (const auto& s : active) s->impl_->stop();
     warm.clear();  // each stops and joins

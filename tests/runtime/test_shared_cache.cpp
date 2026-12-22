@@ -73,5 +73,52 @@ TEST(SharedCache, SessionsBuiltAtOnceShareOneLoad) {
     for (const auto& m : got) EXPECT_EQ(m, got[0]);
 }
 
+// A server's waves of sessions: each wave lets go of its models before the next one loads.
+TEST(SharedCache, ModelsOutliveTheirSessionsWhileRetained) {
+    SharedCache<Model> cache;
+    int loads = 0;
+    const auto load = [&] {
+        ++loads;
+        return std::make_shared<Model>("whisper");
+    };
+    std::weak_ptr<Model> watch;
+    {
+        ModelRetention::Guard serving = ModelRetention::hold();
+        EXPECT_TRUE(serving.held());
+        for (int wave = 0; wave < 3; ++wave) {
+            std::vector<std::shared_ptr<Model>> sessions;
+            for (int s = 0; s < 4; ++s) sessions.push_back(cache.get("whisper|gpu0", load));
+            watch = sessions.front();
+        }  // every session of the wave gone
+        EXPECT_EQ(loads, 1);
+        EXPECT_FALSE(watch.expired());
+        EXPECT_EQ(ModelRetention::kept(), 1u);  // once, however many sessions got it
+
+        ModelRetention::Guard second = ModelRetention::hold();  // e.g. two transports
+        second.reset();
+        EXPECT_FALSE(watch.expired());  // the first guard still keeps it
+    }
+    EXPECT_TRUE(watch.expired());  // no guard left, no session: freed
+    EXPECT_EQ(ModelRetention::kept(), 0u);
+
+    const auto held = cache.get("whisper|gpu0", load);  // without a guard, nothing is kept
+    EXPECT_EQ(held->name, "whisper");
+    EXPECT_EQ(loads, 2);
+    EXPECT_EQ(ModelRetention::kept(), 0u);
+}
+
+TEST(SharedCache, AModelStillInUseOutlivesTheGuard) {
+    SharedCache<Model> cache;
+    ModelRetention::Guard serving = ModelRetention::hold();
+    auto session = cache.get("nllb", [] { return std::make_shared<Model>("nllb"); });
+    ModelRetention::Guard moved = std::move(serving);  // moving hands the guard over
+    EXPECT_FALSE(serving.held());
+    moved.reset();
+    EXPECT_EQ(session->name, "nllb");  // freed with its last session, not before
+    const std::weak_ptr<Model> watch = session;
+    session.reset();
+    EXPECT_TRUE(watch.expired());
+}
+
 }  // namespace
 }  // namespace ee
