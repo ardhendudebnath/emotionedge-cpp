@@ -246,6 +246,45 @@ Each client gets one live session, the same threaded graph as `live` (`core/serv
     alone, so 0.2 skipped 4–6 per input there.
   - **With paced partials, whisper small serves about 10 sessions here**, at the first audio it
     had at 8 unpaced. Base was not re-measured with pacing.
+  - **12 sessions fit with whisper's decoder states shared: `--set asr.states=6`.** By default
+    each session keeps its own decoder state, ~270 MiB of GPU memory for small (buffers for the
+    KV caches and the encoder and decoder graphs). With `asr.states: N`, the sessions share N
+    states. A decode borrows one for its call, and waits when all N are busy. At 12 sessions the
+    card ran short without it. GPU memory spilled into system RAM (Windows' shared GPU memory)
+    grew round after round: 0.7–0.8 GB in the first synchronized round, 1.4–1.9 GB in the
+    staggered one, 2.3–2.8 GB in the next synchronized round. First audio grew with it. Whisper
+    small, each arm a fresh server with `--warm N --max-sessions N` and three rounds
+    (synchronized, staggered, synchronized). Two blocks with the order reversed (2026-12-22):
+
+    | Sessions, round | First audio p50, own / 6 / 4 states | p95 | Utterances/s | Peak GPU memory | In system RAM |
+    |---|---|---|---|---|---|
+    | 10, sync | 1,644–1,935 / 1,554–1,732 / 1,262–1,693 ms | 1,802–2,102 / 2,128–2,568 / 1,752–2,558 ms | 2.57–2.95 / 2.46–2.86 / 2.42–2.68 | 11.1–11.2 / 9.6–10.2 / 8.9 GB | none |
+    | 10, staggered | 3,160–3,512 / 3,128–3,219 / 2,890–3,278 ms | 4,502–4,673 / 4,512–4,942 / 4,283–4,923 ms | 1.67–1.83 / 1.76–1.90 / 1.82–1.83 | | none |
+    | 12, first sync | 1,762–2,132 / 2,018–2,392 / 1,952–2,118 ms | 2,812–4,522 / 3,358–3,878 / 3,802–4,308 ms | 3.03–3.39 / 2.75 / 2.69–2.76 | 11.6 / 10.0–11.0 / 9.2 GB | 0.7–0.8 GB / none / none |
+    | 12, staggered | **5,142–5,933** / 3,682–4,883 / 4,072–4,212 ms | **8,455–9,290** / 5,192–7,702 / 5,582–6,372 ms | 1.85 / 1.87–2.14 / 1.92–2.08 | | 1.4–1.9 GB / none / none |
+    | 12, next sync | **3,350–5,221** / 1,764–2,602 / 2,054–2,634 ms | 4,092–5,342 / 2,560–4,079 / 4,192–4,808 ms | 2.80–2.94 / 3.03–3.04 / 2.60–2.70 | 11.2 / 10.0–11.0 / 9.3–10.2 GB | 2.3–2.8 GB / none / none |
+
+    - **6 is the number for 12 sessions on this card.** 8 states (12 sessions, two more blocks)
+      still spilled 1.3–1.8 GB by the second synchronized round. 4 kept everything on the card
+      too, but waited longer for a state: first audio p95 4.2–4.8 s in that round, against
+      2.6–4.1 s with 6.
+    - **Sharing costs time when every session decodes at once.** In a synchronized round, decodes
+      waited 220–310 ms p50 for a state (none in staggered rounds). At 10 sessions the card did
+      not run short, so sharing only cost: p95 +0.3–0.6 s and up to 15% fewer utterances per
+      second in synchronized rounds. The default stays one state per session.
+    - **A session alone is unchanged:** it has one state either way.
+  - **The other memory levers tried did not help** (12 sessions, one server each, 2026-12-22).
+    Each ONNX model's GPU arena keeps what it grew to. At 12 sessions, Kokoro's held 3.1 GB for at
+    most 1.4–1.6 GB in use: it doubles as it grows, for 12 syntheses at once.
+    - **Arenas that grow by what is asked** (ONNX Runtime's `kSameAsRequested`) held more, not
+      less, once a round had run: Kokoro 3.4 GB, emotion2vec+ 1.4 GB against 1.0, ECAPA 0.58
+      against 0.53. Freed blocks in hundreds of small regions could not be merged.
+    - **cuDNN's heuristic algorithm search** in place of the exhaustive one changed no arena.
+    - **CTranslate2's allocator** (`CT2_CUDA_CACHING_ALLOCATOR_CONFIG` with no cache, or
+      `CT2_CUDA_ALLOCATOR=cuda_malloc_async`) spilled as much or more: 1.8 and 0.8 GB, against 0.7.
+    - **Warm-ups:** every Kokoro engine synthesizes a phrase when its session loads, 12 at once at
+      start. Without them, 12 idle sessions took 1.0 GB less, but the first round grew Kokoro's
+      arena back to 3.1 GB, so the peak did not move.
   - **Unpaced, whisper small fit about 8 sessions.** Up to 8 it serves as many utterances per
     second as base, with first audio about 30% later at 6 and 8 sessions. At 10 its peak memory
     reaches 11.2–11.6 GB of the card's 11.9. At 12 first audio takes 4.5 s against base's 1.7 s,
@@ -262,10 +301,12 @@ Each client gets one live session, the same threaded graph as `live` (`core/serv
     slows at once (ASR final decode 10 s and emotion fusion 17 s p50 in one run), as when the
     driver spills GPU memory into system memory. No allocation fails and no client is refused.
     Windows shows the spill as shared GPU memory: with whisper small, a synchronized round of 12
-    sessions put 0.6–0.7 GB there at its busiest, and one of 10 sessions 0.1–0.2 GB ("Sessions
-    are kept warm", above).
+    sessions put 0.6–0.8 GB there at its busiest, growing to 2.3–2.8 GB over the next rounds,
+    and one of 10 sessions 0.1–0.2 GB ("Sessions are kept warm", above). With
+    `asr.states: 6`, 12 sessions spilled nothing (above).
   - **Set `--max-sessions` from a load test on the server's own GPU**, at most what the table
-    shows before latency climbs: 10 here with small and paced partials, 10–12 with base. Two ways of setting it from GPU
+    shows before latency climbs: 10 here with small and paced partials, 12 with
+    `--set asr.states=6` as well, 10–12 with base. Two ways of setting it from GPU
     memory were built and measured, and neither holds:
     - **Free memory, read as sessions load:** memory the engines cached in a busy round reads as
       used, so 5 of 8 clients were refused in a round that fit. Connections arriving together all

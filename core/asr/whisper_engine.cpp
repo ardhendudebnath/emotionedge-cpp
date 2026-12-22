@@ -3,8 +3,13 @@
 #include <whisper.h>
 
 #include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <condition_variable>
+#include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -74,6 +79,111 @@ std::shared_ptr<whisper_context> shared_context(const std::string& model_path, c
     });
 }
 
+/// Decoder states that the engines of one context share (`states: N`), N at most. A decode
+/// borrows one for its call only. Every call starts afresh: no_context clears the prompt, and
+/// whisper.cpp re-seeds its decoders' generators. Which state serves a call does not change its
+/// result. A state holds its KV caches, compute buffers and GPU backend: about 320 MiB of GPU
+/// memory for whisper small, per session without a pool.
+class StatePool {
+public:
+    StatePool(std::shared_ptr<whisper_context> ctx, std::size_t size) : ctx_(std::move(ctx)) {
+        for (std::size_t i = 0; i < size; ++i) {
+            whisper_state* state = whisper_init_state(ctx_.get());
+            if (state == nullptr) {
+                for (whisper_state* s : all_) whisper_free_state(s);
+                throw ConfigError("cannot allocate whisper state " + std::to_string(i + 1) + " of " + std::to_string(size));
+            }
+            all_.push_back(state);
+        }
+        idle_ = all_;
+    }
+    ~StatePool() {
+        for (whisper_state* s : all_) whisper_free_state(s);
+    }
+    StatePool(const StatePool&) = delete;
+    StatePool& operator=(const StatePool&) = delete;
+
+    /// A state, returned to the pool when the lease ends.
+    class Lease {
+    public:
+        Lease(StatePool& pool, whisper_state* state) : pool_(&pool), state_(state) {}
+        ~Lease() {
+            if (pool_ != nullptr) pool_->release(state_);
+        }
+        Lease(Lease&& other) noexcept : pool_(std::exchange(other.pool_, nullptr)), state_(other.state_) {}
+        Lease(const Lease&) = delete;
+        Lease& operator=(const Lease&) = delete;
+        Lease& operator=(Lease&&) = delete;
+        [[nodiscard]] whisper_state* get() const noexcept { return state_; }
+
+    private:
+        StatePool* pool_;
+        whisper_state* state_;
+    };
+
+    /// Waits while every state is in use. `waited_ms` is how long it waited.
+    Lease acquire(double& waited_ms) {
+        const auto start = std::chrono::steady_clock::now();
+        std::unique_lock<std::mutex> lock(mu_);
+        cv_.wait(lock, [this] { return !idle_.empty(); });
+        whisper_state* state = idle_.back();
+        idle_.pop_back();
+        waited_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+        return Lease(*this, state);
+    }
+
+    /// Runs `warm` once on each state, the first time any engine asks: a state's first decode
+    /// pays for allocations and its GPU backend's start-up, which no utterance should.
+    template <typename Warm>
+    void warm_once(Warm&& warm) {
+        std::call_once(warmed_, [&] {
+            for (whisper_state* s : all_) warm(s);
+        });
+    }
+
+    [[nodiscard]] std::size_t size() const noexcept { return all_.size(); }
+
+private:
+    void release(whisper_state* state) {
+        {
+            const std::lock_guard<std::mutex> lock(mu_);
+            idle_.push_back(state);
+        }
+        cv_.notify_one();
+    }
+
+    std::shared_ptr<whisper_context> ctx_;  ///< outlives the states
+    std::vector<whisper_state*> all_;
+    std::mutex mu_;
+    std::condition_variable cv_;
+    std::vector<whisper_state*> idle_;
+    std::once_flag warmed_;
+};
+
+/// The state pool for a context and size, shared like the context.
+std::shared_ptr<StatePool> shared_pool(const std::string& model_path, const whisper_context_params& cparams,
+                                       const std::shared_ptr<whisper_context>& ctx, std::size_t size) {
+    static SharedCache<StatePool> pools;
+    const std::string key = std::filesystem::weakly_canonical(model_path).string() +
+                            (cparams.use_gpu ? "|gpu" + std::to_string(cparams.gpu_device) : std::string("|cpu")) +
+                            "|" + std::to_string(size);
+    return pools.get(key, [&] {
+        log::info("asr: ", size, " whisper state(s) shared by the sessions");
+        return std::make_shared<StatePool>(ctx, size);
+    });
+}
+
+/// `states`: auto = each engine its own state (one per session), else how many the engines of
+/// one model and device share, at most `sessions` (the sessions the process may run at once).
+std::size_t pooled_states(const Params& params) {
+    const std::string states = params.str("states", "auto");
+    if (states == "auto") return 0;
+    const std::int64_t n = params.integer("states", 0);
+    if (n < 1) throw ConfigError("asr: states must be auto or at least 1");
+    const std::int64_t sessions = std::max<std::int64_t>(1, params.integer("sessions", n));
+    return static_cast<std::size_t>(std::min(n, sessions));
+}
+
 class WhisperEngine final : public IAsrEngine {
 public:
     WhisperEngine(const std::string& model_path, const Params& params)
@@ -94,9 +204,14 @@ public:
         const std::string device = params.str("device", "auto");
         cparams.use_gpu = params.flag("gpu", device != "cpu");
         cparams.gpu_device = static_cast<int>(params.integer("gpu_id", 0));
+        const std::size_t pooled = pooled_states(params);
         ctx_ = shared_context(model_path, cparams);
-        state_ = whisper_init_state(ctx_.get());
-        if (state_ == nullptr) throw ConfigError("cannot allocate a whisper state for '" + model_path + "'");
+        if (pooled > 0) {
+            pool_ = shared_pool(model_path, cparams, ctx_, pooled);
+        } else {
+            state_ = whisper_init_state(ctx_.get());
+            if (state_ == nullptr) throw ConfigError("cannot allocate a whisper state for '" + model_path + "'");
+        }
         if (cparams.use_gpu) {
             if (const char* gpu = ggml_gpu_name()) {
                 log::info("asr: whisper.cpp on ", gpu);
@@ -113,14 +228,32 @@ public:
             warm.final = true;
             warm.language = "en";
             warm.utterance_start_s = -1.0;
-            (void)transcribe(warm);
+            if (pool_) {
+                pool_->warm_once([&](whisper_state* state) { (void)transcribe_with(state, warm); });
+            } else {
+                (void)transcribe(warm);
+            }
         }
     }
-    ~WhisperEngine() override { whisper_free_state(state_); }
+    ~WhisperEngine() override {
+        if (state_ != nullptr) whisper_free_state(state_);
+    }
     WhisperEngine(const WhisperEngine&) = delete;
     WhisperEngine& operator=(const WhisperEngine&) = delete;
 
     AsrResult transcribe(const AsrRequest& r) override {
+        if (!pool_) return transcribe_with(state_, r);
+        double waited_ms = 0.0;
+        const StatePool::Lease lease = pool_->acquire(waited_ms);
+        if (waited_ms >= 1.0) {
+            log::debug("asr: waited ", std::lround(waited_ms), " ms for a whisper state (", r.final ? "final" : "partial",
+                       ")");
+        }
+        return transcribe_with(lease.get(), r);
+    }
+
+private:
+    AsrResult transcribe_with(whisper_state* state, const AsrRequest& r) {
         if (r.sample_rate != WHISPER_SAMPLE_RATE) throw std::runtime_error("whisper.cpp needs 16 kHz audio");
         whisper_full_params wp =
             whisper_full_default_params(beam_ > 1 ? WHISPER_SAMPLING_BEAM_SEARCH : WHISPER_SAMPLING_GREEDY);
@@ -155,7 +288,7 @@ public:
         } else if (prior_ && !r.audio.empty()) {
             // Detected here, not inside whisper_full, which keeps only the winner: the prior needs
             // its probability. The cost is the same encoder pass whisper_full spends on it.
-            std::tie(out.detected_language, out.detected_p) = detect_language(r.audio);
+            std::tie(out.detected_language, out.detected_p) = detect_language(state, r.audio);
             language_ = prior_->choose(out.detected_language, out.detected_p, !r.tentative);
         } else {
             language_ = "auto";
@@ -164,20 +297,20 @@ public:
         wp.detect_language = false;       // true would detect and stop without transcribing
 
         whisper_context* ctx = ctx_.get();
-        if (whisper_full_with_state(ctx, state_, wp, r.audio.data(), static_cast<int>(r.audio.size())) != 0) {
+        if (whisper_full_with_state(ctx, state, wp, r.audio.data(), static_cast<int>(r.audio.size())) != 0) {
             throw std::runtime_error("whisper_full failed");
         }
-        const int lang = whisper_full_lang_id_from_state(state_);
+        const int lang = whisper_full_lang_id_from_state(state);
         out.language = lang >= 0 ? whisper_lang_str(lang) : language_;
         // A tentative decode's language, detected from a fragment, must not stick to the
         // utterance if the decode is dropped (speech resumed after a pause).
         if (detect && !r.tentative) utterance_language_ = out.language;
         const whisper_token eot = whisper_token_eot(ctx);
-        for (int s = 0; s < whisper_full_n_segments_from_state(state_); ++s) {
-            for (int t = 0; t < whisper_full_n_tokens_from_state(state_, s); ++t) {
-                const whisper_token_data d = whisper_full_get_token_data_from_state(state_, s, t);
+        for (int s = 0; s < whisper_full_n_segments_from_state(state); ++s) {
+            for (int t = 0; t < whisper_full_n_tokens_from_state(state, s); ++t) {
+                const whisper_token_data d = whisper_full_get_token_data_from_state(state, s, t);
                 if (d.id >= eot) continue;  // timestamps, language and control tokens
-                const std::string piece = whisper_full_get_token_text_from_state(ctx, state_, s, t);
+                const std::string piece = whisper_full_get_token_text_from_state(ctx, state, s, t);
                 if (piece.empty()) continue;
                 const float t0 = static_cast<float>(d.t0) * 0.01f;  // centiseconds
                 const float t1 = static_cast<float>(d.t1) * 0.01f;
@@ -198,21 +331,21 @@ public:
         return out;
     }
 
-private:
     /// The most probable language of `audio`, and its probability.
-    std::pair<std::string, float> detect_language(std::span<const float> audio) {
+    std::pair<std::string, float> detect_language(whisper_state* state, std::span<const float> audio) {
         whisper_context* ctx = ctx_.get();
-        if (whisper_pcm_to_mel_with_state(ctx, state_, audio.data(), static_cast<int>(audio.size()), threads_) != 0) {
+        if (whisper_pcm_to_mel_with_state(ctx, state, audio.data(), static_cast<int>(audio.size()), threads_) != 0) {
             throw std::runtime_error("whisper: mel spectrogram failed");
         }
         std::vector<float> probs(static_cast<std::size_t>(whisper_lang_max_id() + 1), 0.0f);
-        const int id = whisper_lang_auto_detect_with_state(ctx, state_, 0, threads_, probs.data());
+        const int id = whisper_lang_auto_detect_with_state(ctx, state, 0, threads_, probs.data());
         if (id < 0) throw std::runtime_error("whisper: language detection failed");
         return {whisper_lang_str(id), probs[static_cast<std::size_t>(id)]};
     }
 
     std::shared_ptr<whisper_context> ctx_;  ///< shared weights
-    whisper_state* state_ = nullptr;        ///< this engine's decoder
+    whisper_state* state_ = nullptr;        ///< this engine's decoder (states: auto)
+    std::shared_ptr<StatePool> pool_;       ///< states shared with other engines (states: N)
     int threads_;
     int beam_;
     int audio_ctx_ = -1;  ///< -1 = auto

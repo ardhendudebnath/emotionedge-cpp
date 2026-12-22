@@ -19,6 +19,9 @@
 #include "core/pipeline/session.hpp"
 #include "core/runtime/log.hpp"
 #include "core/runtime/shared_cache.hpp"
+#if defined(EE_HAVE_ONNXRUNTIME)
+#include "core/runtime/onnx.hpp"
+#endif
 
 namespace ee {
 
@@ -362,6 +365,9 @@ void SessionPool::close(const std::shared_ptr<SessionStream>& stream) {
         }
     }
     stream->impl_->stop();
+#if defined(EE_HAVE_ONNXRUNTIME)
+    onnx::log_gpu_memory();  // --log debug: what the shared models' GPU arenas grew to
+#endif
     const std::lock_guard<std::mutex> lock(impl_->mu);
     if (found && impl_->started) impl_->replenish();  // the next client finds its models loaded
 }

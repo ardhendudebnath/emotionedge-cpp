@@ -1,13 +1,16 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <thread>
 
 #include "core/asr/asr_stage.hpp"
 #include "core/asr/language_prior.hpp"
 #include "core/asr/local_agreement.hpp"
 #include "core/asr/scripted_engine.hpp"
+#include "core/audio/wav.hpp"
 #include "support/signals.hpp"
 #include "support/test_context.hpp"
 
@@ -397,6 +400,45 @@ TEST(WhisperModel, DeviceCpuNeverCountsAsTheGpu) {
     Params off;
     off.set("gpu", "false");
     EXPECT_FALSE(whisper_runs_on_gpu(off));
+}
+
+// Engines sharing decoder states (`states: N`), on the real model: EE_WHISPER_MODEL=<ggml-*.bin>
+// and EE_WHISPER_WAV=<16 kHz speech, e.g. whisper.cpp's samples/jfk.wav>. A decode borrows a
+// state for its call only, so engines that share one decode as they would with their own.
+TEST(WhisperModel, EnginesSharingStatesDecodeAsWithTheirOwn) {
+    const char* model = std::getenv("EE_WHISPER_MODEL");
+    const char* wav = std::getenv("EE_WHISPER_WAV");
+    if (model == nullptr || wav == nullptr) GTEST_SKIP() << "set EE_WHISPER_MODEL and EE_WHISPER_WAV to run";
+    const WavData speech = read_wav(wav);
+    ASSERT_EQ(speech.sample_rate, 16000);
+    Params own;
+    own.set("threads", "2");
+    own.set("language", "en");
+    own.set("language_prior", "off");
+    Params shared = own;
+    shared.set("states", "1");
+    shared.set("sessions", "4");
+    AsrRequest request;
+    request.audio = speech.samples;
+    request.final = true;
+    request.language = "en";
+
+    const auto alone = make_whisper_engine(model, own);
+    const std::vector<std::string> expected = texts(alone->transcribe(request).words);
+    ASSERT_FALSE(expected.empty());
+    const auto a = make_whisper_engine(model, shared);
+    const auto b = make_whisper_engine(model, shared);  // the same single state
+    AsrResult from_a;
+    std::thread other([&] { from_a = a->transcribe(request); });
+    const AsrResult from_b = b->transcribe(request);  // one of the two waits for the other
+    other.join();
+    EXPECT_EQ(texts(from_a.words), expected);
+    EXPECT_EQ(texts(from_b.words), expected);
+    EXPECT_EQ(texts(a->transcribe(request).words), expected);  // and again, on the state b used
+
+    Params none = own;
+    none.set("states", "0");
+    EXPECT_THROW((void)make_whisper_engine(model, none), ConfigError);
 }
 #endif
 

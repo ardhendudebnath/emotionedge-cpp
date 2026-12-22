@@ -4,6 +4,8 @@
 #include <array>
 #include <filesystem>
 #include <memory>
+#include <mutex>
+#include <vector>
 
 #include "core/runtime/log.hpp"
 #include "core/runtime/shared_cache.hpp"
@@ -150,13 +152,71 @@ Ort::Session load_session(const std::string& path, const SessionConfig& config) 
     return Ort::Session(environment, model.c_str(), options);
 }
 
+namespace {
+
+/// The shared sessions that may hold GPU memory, for log_gpu_memory().
+struct GpuSession {
+    std::string name;
+    int gpu_id = 0;
+    std::weak_ptr<Ort::Session> session;
+};
+
+std::mutex& gpu_sessions_mu() {
+    static std::mutex mu;
+    return mu;
+}
+
+std::vector<GpuSession>& gpu_sessions() {
+    static std::vector<GpuSession> sessions;
+    return sessions;
+}
+
+std::string mib(const Ort::KeyValuePairs& stats, const char* key) {
+    const char* value = stats.GetValue(key);
+    if (value == nullptr) return "?";
+    return std::to_string((std::stoull(value) + (1u << 19)) >> 20);
+}
+
+}  // namespace
+
 std::shared_ptr<Ort::Session> shared_session(const std::string& path, const SessionConfig& config) {
     static SharedCache<Ort::Session> sessions;
     std::string key = std::filesystem::weakly_canonical(path).string() + '|' + std::to_string(config.intra_threads) +
                       '|' + std::to_string(config.inter_threads) + '|' + (config.spin ? "spin" : "idle") + '|' +
                       std::to_string(config.gpu_id) + '|' + config.profile;
     for (const std::string& provider : config.providers) key += '|' + provider;
-    return sessions.get(key, [&] { return std::make_shared<Ort::Session>(load_session(path, config)); });
+    return sessions.get(key, [&] {
+        auto session = std::make_shared<Ort::Session>(load_session(path, config));
+        if (std::find(config.providers.begin(), config.providers.end(), "cuda") != config.providers.end()) {
+            const std::filesystem::path model(path);
+            const std::lock_guard<std::mutex> lock(gpu_sessions_mu());
+            gpu_sessions().push_back({(model.parent_path().filename() / model.filename()).generic_string(),
+                                      config.gpu_id, session});
+        }
+        return session;
+    });
+}
+
+void log_gpu_memory() {
+    if (log::level() > log::Level::Debug) return;
+    const std::lock_guard<std::mutex> lock(gpu_sessions_mu());
+    std::vector<GpuSession>& sessions = gpu_sessions();
+    std::erase_if(sessions, [](const GpuSession& s) { return s.session.expired(); });
+    for (const GpuSession& s : sessions) {
+        const std::shared_ptr<Ort::Session> session = s.session.lock();
+        if (!session) continue;
+        try {
+            const Ort::MemoryInfo info("Cuda", OrtArenaAllocator, s.gpu_id, OrtMemTypeDefault);
+            const Ort::Allocator allocator(*session, info);
+            const Ort::KeyValuePairs stats = allocator.GetStats();
+            const char* extensions = stats.GetValue("NumArenaExtensions");
+            log::debug("onnx: ", s.name, " GPU arena: ", mib(stats, "InUse"), " MiB in use, ", mib(stats, "MaxInUse"),
+                       " MiB at most, ", mib(stats, "TotalAllocated"), " MiB held, ",
+                       extensions != nullptr ? extensions : "?", " extensions");
+        } catch (const std::exception&) {
+            // On the CPU after all (CUDA failed to start), or an allocator without stats.
+        }
+    }
 }
 
 }  // namespace ee::onnx
