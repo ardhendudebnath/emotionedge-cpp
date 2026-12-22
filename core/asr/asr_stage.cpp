@@ -62,6 +62,8 @@ void StreamingAsrStage::open(StageContext& ctx) {
     // The session's language prior starts in the pipeline's source language (LanguagePrior).
     Params engine_params = p;
     if (!engine_params.has("language_prior")) engine_params.set("language_prior", ctx.pipeline().source_language);
+    // whisper's `states: N` are shared by every session the process runs: no more than those.
+    if (!engine_params.has("sessions")) engine_params.set("sessions", std::to_string(ctx.services().sessions));
     engine_.publish(std::shared_ptr<IAsrEngine>(make_asr_engine(engine_params, ctx.services().models)));
     agreement_ = LocalAgreement(static_cast<int>(p.integer("agreement", 2)));
     partial_interval_ = static_cast<std::size_t>(rate_ * p.integer("partial_interval_ms", 500) / 1000);

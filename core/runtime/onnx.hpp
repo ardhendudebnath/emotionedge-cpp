@@ -59,4 +59,9 @@ struct SessionConfig {
 /// holds it. Every ORT engine loads its model this way.
 [[nodiscard]] std::shared_ptr<Ort::Session> shared_session(const std::string& path, const SessionConfig& config);
 
+/// At debug level, logs each shared session's GPU memory arena: bytes in use now, the most ever
+/// in use, and the bytes it holds from CUDA. The arena keeps what it grew to; shared by every
+/// session of a server, it grows with how many run the model at once.
+void log_gpu_memory();
+
 }  // namespace ee::onnx

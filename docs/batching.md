@@ -15,7 +15,7 @@ All latency figures come from the real engines on one laptop (RTX 5070 Ti laptop
 |---|---|---|---|
 | B1 | Do decode caps cut translations short? | Yes, silently: a flat 256-token cap on finals, and loops in 19 of 44 source languages. Limits now scale with the source, every cut is reported, and cut or looping finals are retried. | #28, #34 |
 | — | Where does time go with N sessions? | Load harness and baseline: throughput peaks at 10 sessions. | #29, #31 |
-| B4 | How many sessions fit in GPU memory? | About 10 on 12 GB with whisper small and paced partials (B5), 10–12 with base. Two automatic limits were built and measured, and both were wrong. `--max-sessions` is set from a load test. Warm sessions now count against it: their replacements had overflowed the card. | #32, #52 |
+| B4 | How many sessions fit in GPU memory? | About 10 on 12 GB with whisper small and paced partials (B5), 12 with whisper's decoder states shared (`asr.states: 6`), 10–12 with base. Two automatic limits were built and measured, and both were wrong. `--max-sessions` is set from a load test. Warm sessions now count against it: their replacements had overflowed the card. ONNX arena growth, cuDNN's algorithm search, CTranslate2's allocator and the warm-ups were measured too, and did not lower the peak. | #32, #52, perf/gpu-memory-levers |
 | B3 | Do the models get in each other's way? | Yes; emotion2vec+ is the largest GPU user under load. It is now batched across sessions. Thinning its partial estimates was ruled out. | #31, #33 |
 | B2 | Do finals wait behind drafts? | Yes, when sessions start at different times. Two ways of reordering NLLB's work were measured: one helped the median but hurt the tail, the other was worse. Neither ships; arrival order stays. | this report |
 | B5 | What do whisper small's partials cost under load? | Most of its capacity: each re-decodes the utterance and starts a draft translation. Partials are now paced by their decode time on the GPU: 12 sessions, first audio 4.4 → 2.1 s p50, a session alone as before. Skipping partials whose audio was late helped less and was dropped. | #51 |
@@ -76,9 +76,29 @@ Busy time per stage at 8 synchronized sessions, against 1 session:
   - The overflow went to system RAM (Windows' shared GPU memory: 1.0–1.3 GB at 10 sessions, 3.7 GB at 12). It stayed with the sessions loaded into it, and the next round on them waited 7.7–12.3 s for first audio at 10 sessions and 11.4–12.5 s at 12.
   - Earlier load tests ended on the staggered round, so this never showed.
   - The pool now keeps no more warm sessions than free slots. The next round then got 1.7 s at 10 and 2.1–2.3 s at 12, as the first did. Staggered rounds improved too: p95 4.9–7.4 → 3.8–4.7 s at 10 sessions.
-- **A full server reloaded every model after a round (perf/model-reloads):** a session lets go of its engines when its pipeline finishes, before its client disconnects. With no warm session (the pool full), a round that finished together freed every shared model, and the replacements loaded them all again: 3–4 loads of each model in one server's three rounds.
+- **A full server reloaded every model after a round (#53):** a session lets go of its engines when its pipeline finishes, before its client disconnects. With no warm session (the pool full), a round that finished together freed every shared model, and the replacements loaded them all again: 3–4 loads of each model in one server's three rounds.
   - Clients connecting 1 s later waited for that: `ready` 1.3–1.7 s at 4 sessions and 2.4–2.7 s at 12.
   - The pool now keeps the models from start to stop (`ModelRetention`, `core/runtime/shared_cache.hpp`). That is one load per model, and `ready` takes 1 ms at 4 sessions, 0.3–0.4 s at 12 (the replacements' own state). First audio, throughput, GPU peak and spill are unchanged within noise.
+- **Where a session's GPU memory goes (perf/gpu-memory-levers, 2026-12-22):** each idle session after the first took 672 MiB with whisper small. Moving one engine at a time to the CPU attributed it:
+  - whisper's decoder state ~320 MiB;
+  - Kokoro ~320 MiB: its shared ONNX arena, grown by 12 warm-up syntheses at once;
+  - emotion2vec+ ~45 MiB and ECAPA ~50 MiB;
+  - NLLB ~0: one translator, ~1 GB fixed.
+
+  Running, the ONNX arenas grow with how many sessions use a model at once and keep what they reached. At 12 sessions Kokoro held 3.1 GB for at most 1.4–1.6 GB in use.
+- **Whisper's states shared by the sessions (`asr.states: N`) fit 12 on the card.** A decode borrows a state for its call (`core/asr/whisper_engine.cpp`, `StatePool`). Each arm was a fresh server with three rounds (synchronized, staggered, synchronized), two blocks with the order reversed:
+  - **12 sessions, one state each:** GPU memory in system RAM grew round after round, 0.7–0.8 → 1.4–1.9 → 2.3–2.8 GB. The staggered round took 5.1–5.9 s to first audio p50, the next synchronized round 3.4–5.2 s.
+  - **12 sessions, 6 states:** nothing spilled. The staggered round took 3.7–4.9 s and the next synchronized round 1.8–2.6 s.
+  - **8 states:** still spilled 1.3–1.8 GB by the second synchronized round.
+  - **4 states:** also stayed on the card, but its p95 was later.
+  - **At 10 sessions** the card did not run short. Sharing then cost p95 +0.3–0.6 s and up to 15% of throughput in synchronized rounds, where decodes waited 220–310 ms p50 for a state. The default stays one state per session, and `apps/README.md` recommends 6 for 12 sessions.
+- **Levers that did not lower the peak (one 12-session server each):**
+  - ONNX Runtime arenas that grow by what is asked (`kSameAsRequested`) held more after a round, not less: Kokoro 3.4 GB, emotion2vec+ 1.4 against 1.0, ECAPA 0.58 against 0.53, in hundreds of regions that could not merge.
+  - cuDNN's heuristic convolution search changed no arena.
+  - CTranslate2 without its cache or with `cuda_malloc_async` spilled 1.8 and 0.8 GB, against 0.7.
+  - Kokoro's warm-ups off saved 1.0 GB idle, but the first round grew its arena back.
+
+  These options were removed again.
 
 ## B3: models contending for the GPU (#31, #33)
 
@@ -176,4 +196,5 @@ Every comparison above was made on mains power: on battery, the same runs vary m
 - **This report:** `docs/batching.md`, `apps/README.md`, `README.md`.
 - **#51:** `core/asr/partial_pacer.hpp`, `asr_stage.{hpp,cpp}`, `asr_engine.hpp`, `config/pipeline.engines.yaml`, `tests/asr/test_asr.cpp`, `tests/support/test_context.hpp`, docs.
 - **#52:** `core/server/session_pool.{hpp,cpp}`, `apps/cli/main.cpp`, `tests/server/test_session_pool.cpp`, docs.
-- **perf/model-reloads:** `core/runtime/shared_cache.{hpp,cpp}`, `core/server/session_pool.{hpp,cpp}`, `bench/load_server.py` (`ready` delay), `tests/runtime/test_shared_cache.cpp`, `tests/server/test_session_pool.cpp`, docs.
+- **#53:** `core/runtime/shared_cache.{hpp,cpp}`, `core/server/session_pool.{hpp,cpp}`, `bench/load_server.py` (`ready` delay), `tests/runtime/test_shared_cache.cpp`, `tests/server/test_session_pool.cpp`, docs.
+- **perf/gpu-memory-levers:** `core/asr/whisper_engine.cpp` (`states`), `asr_stage.cpp`, `core/runtime/onnx.{hpp,cpp}` (`log_gpu_memory`), `core/server/session_pool.cpp`, `config/pipeline.engines.yaml`, `tests/asr/test_asr.cpp`, docs.

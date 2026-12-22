@@ -132,6 +132,13 @@ stages:
       # 639 -> 582 ms. On RAVDESS: the same WER (0.042) as without.
       speculate_ms: 96
       speculate_pad_ms: 64
+      # Whisper's decoder state (~270 MiB of GPU memory for small: KV caches and graph buffers):
+      # auto = one per session. N = the sessions of a server share N, each decode borrowing one for
+      # its call. 12 sessions on a 12 GB card spilled 2.3-2.8 GB into system RAM by their third
+      # round with one each, and nothing with 6 (first audio p50 3.4-5.2 -> 1.8-2.6 s). At 10
+      # sessions sharing only cost: p95 +0.3-0.6 s in synchronized rounds (apps/README.md, "How
+      # many sessions fit"). A session alone has one state either way.
+      states: auto
 
   - name: emotion
     type: emotion
