@@ -12,7 +12,10 @@ Requires: onnx, onnxruntime; optionally onnxsim.
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
+
+os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")  # onnxruntime starts its uploader on import
 
 
 def main() -> int:

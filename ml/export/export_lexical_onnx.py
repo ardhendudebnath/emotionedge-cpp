@@ -19,12 +19,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from emotionedge_ml.emotion_space import label_map  # noqa: E402
+
+os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")  # onnxruntime starts its uploader on import
 
 MODEL = "j-hartmann/emotion-english-distilroberta-base"
 

@@ -46,7 +46,8 @@ struct SessionConfig {
 /// Whether this build can run a provider named as in SessionConfig ("cuda", "cpu", ...).
 [[nodiscard]] bool provider_available(std::string_view name);
 
-/// The process-wide ORT environment.
+/// The process-wide ORT environment. ORT's telemetry is off in it, unless the user set
+/// ORT_DISABLE_TELEMETRY=0.
 [[nodiscard]] Ort::Env& env();
 
 /// Loads a model with the requested providers in priority order. Providers this ORT build (or

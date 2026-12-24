@@ -511,6 +511,24 @@ The measurements used:
 - espeak-ng (GPL-3.0), linked by `EE_WITH_PIPER`, puts binaries that include it under the GPL.
 - This repository has no license of its own yet.
 
+### ONNX Runtime's telemetry is off
+
+EmotionEdge's own metrics stay in local files. ONNX Runtime's official Linux and macOS packages,
+though, report to Microsoft by default: usage events and a persistent device id, sent to
+`mobile.events.data.microsoft.com` (`Privacy.md` in the package). So every program here sets
+`ORT_DISABLE_TELEMETRY=1` before ONNX Runtime starts (`core/runtime/onnx.cpp`), and the uploader
+is never created.
+
+- **To turn it on,** run with `ORT_DISABLE_TELEMETRY=0`. A value you set is never replaced.
+- **It also cost time.** On a network where that host didn't answer, `emotionedge run` on jfk.wav
+  hung for 127 s at exit (2026-12-24).
+- **Leftovers:** earlier builds with ONNX Runtime 1.30 left the device id and an event database in
+  `~/.cache/Microsoft/DeveloperTools/.onnxruntime/`, and an empty `/tmp/mat-debug-<pid>.log` per
+  run. Nothing here uses them.
+- **Python:** the `ml/` scripts that import `onnxruntime` set the same default.
+- **Windows:** ONNX Runtime logs to Windows' own event tracing (ETW) there and ignores the
+  variable. Nothing here changes that.
+
 ### Install
 
 ```bash
