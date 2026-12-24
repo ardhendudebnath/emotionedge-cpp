@@ -878,3 +878,9 @@ python -m unittest discover -s ml/tests
 Training, export and full evaluation need `pip install -r ml/requirements.txt`. Check dataset
 and model licenses before shipping. Several emotion corpora are research-only, and NLLB-200 is
 CC-BY-NC-4.0.
+
+The `onnxruntime` wheel for Linux uploads usage events and a device id to Microsoft by default,
+starting when it is imported (seen in 1.30.0). The scripts that use it set
+`ORT_DISABLE_TELEMETRY=1` before the import, as the C++ runtime does; a value you set wins. A new
+script must do the same (`tests/test_factory.py` checks). In a notebook or a one-off command, set
+the variable yourself.

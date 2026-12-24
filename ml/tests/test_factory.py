@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import sys
 import tempfile
 import unittest
@@ -369,6 +370,22 @@ class NoiseRobustnessTest(unittest.TestCase):
         self.assertEqual((s["clips"], s["utterances"], s["missed"], s["extra"]), (3, 4, 1, 1))
         self.assertAlmostEqual(s["emotion_accuracy"], 1 / 3)  # a missed clip counts as wrong
         self.assertAlmostEqual(s["wer"], (0 + 1 + 6) / 18)    # the missed clip's 6 words are deletions
+
+
+class TelemetryTest(unittest.TestCase):
+    def test_scripts_turn_onnxruntime_telemetry_off_before_importing_it(self):
+        setting = re.compile(r'^os\.environ\.setdefault\("ORT_DISABLE_TELEMETRY", "1"\)', re.M)
+        imports = re.compile(r"^\s*(?:import|from) onnxruntime\b", re.M)
+        checked = 0
+        for path in ML.rglob("*.py"):
+            text = path.read_text(encoding="utf-8")
+            first = imports.search(text)
+            if first is None:
+                continue
+            checked += 1
+            with self.subTest(script=path.relative_to(ML).as_posix()):
+                self.assertIsNotNone(setting.search(text, 0, first.start()))
+        self.assertGreater(checked, 0)
 
 
 if __name__ == "__main__":

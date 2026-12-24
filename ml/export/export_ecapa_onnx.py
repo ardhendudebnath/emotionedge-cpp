@@ -18,7 +18,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
+
+os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")  # onnxruntime starts its uploader on import
 
 SOURCE = "speechbrain/spkrec-ecapa-voxceleb"
 

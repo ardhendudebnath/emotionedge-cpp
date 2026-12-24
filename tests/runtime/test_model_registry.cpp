@@ -1,5 +1,10 @@
 #include <gtest/gtest.h>
 
+#if !defined(_WIN32)
+#include <unistd.h>
+#endif
+
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 
@@ -144,6 +149,20 @@ TEST(OnnxSessionConfig, ResolvesDevicesPerModel) {
     unprofiled.set("device", "tensorrt");
     EXPECT_EQ(onnx::session_config(unprofiled, nullptr).providers, (std::vector<std::string>{"tensorrt", "cpu"}));
 }
+
+#if !defined(_WIN32)
+// ORT's official builds upload usage events by default. The uploader (Microsoft's 1DS SDK) opens a
+// log named after the process as it starts, so no log means that it never started.
+TEST(OnnxTelemetry, TheUploaderNeverStarts) {
+    const char* setting = std::getenv("ORT_DISABLE_TELEMETRY");
+    ASSERT_NE(setting, nullptr) << "core/runtime/onnx.cpp sets it before main()";
+    if (std::string(setting) != "1") GTEST_SKIP() << "ORT_DISABLE_TELEMETRY=" << setting << " set by the user";
+    const fs::path log = fs::temp_directory_path() / ("mat-debug-" + std::to_string(::getpid()) + ".log");
+    fs::remove(log);  // an earlier process with this pid may have left one
+    (void)onnx::env();
+    EXPECT_FALSE(fs::exists(log));
+}
+#endif
 #endif
 
 TEST(HotSwap, PublishesNewEnginesAtomically) {

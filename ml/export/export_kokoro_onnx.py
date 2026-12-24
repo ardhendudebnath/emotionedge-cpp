@@ -33,9 +33,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import time
 from pathlib import Path
+
+os.environ.setdefault("ORT_DISABLE_TELEMETRY", "1")  # onnxruntime starts its uploader on import
 
 REPO = "hexgrad/Kokoro-82M"
 VOICES = {"hf_alpha": "female", "hf_beta": "female", "hm_omega": "male", "hm_psi": "male"}

@@ -1,5 +1,7 @@
 #include "core/runtime/onnx.hpp"
 
+#include <stdlib.h>  // setenv (POSIX)
+
 #include <algorithm>
 #include <array>
 #include <filesystem>
@@ -11,6 +13,21 @@
 #include "core/runtime/shared_cache.hpp"
 
 namespace ee::onnx {
+
+#if !defined(_WIN32)  // Windows builds log to ETW instead and don't read the variable
+namespace {
+
+// ONNX Runtime's official builds upload usage events and a persistent device id to Microsoft
+// unless ORT_DISABLE_TELEMETRY is 1 when the environment is created (Privacy.md in its package).
+// An on-device translator should not, and where the host didn't answer, the uploader also held
+// the process for about two minutes at exit. A value the user set wins: 0 turns it back on.
+// Set before main(), not in env(): a server may create the environment on a session's thread,
+// and setenv there would race with any other thread's getenv. Every program that uses ORT
+// through env() links this file, so no main() has to remember it.
+[[maybe_unused]] const int telemetry_off = ::setenv("ORT_DISABLE_TELEMETRY", "1", /*overwrite=*/0);
+
+}  // namespace
+#endif
 
 SessionConfig session_config(const Params& params, const ModelRegistry* registry, std::string_view prefix) {
     // `<prefix>key` when the stage sets it, else `key` (list values are stored as `key.0`, ...).
