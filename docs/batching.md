@@ -15,7 +15,7 @@ All latency figures come from the real engines on one laptop (RTX 5070 Ti laptop
 |---|---|---|---|
 | B1 | Do decode caps cut translations short? | Yes, silently: a flat 256-token cap on finals, and loops in 19 of 44 source languages. Limits now scale with the source, every cut is reported, and cut or looping finals are retried. | #28, #34 |
 | — | Where does time go with N sessions? | Load harness and baseline: throughput peaks at 10 sessions. | #29, #31 |
-| B4 | How many sessions fit in GPU memory? | About 10 on 12 GB with whisper small and paced partials (B5), 12 with whisper's decoder states shared (`asr.states: 6`), 10–12 with base. Two automatic limits were built and measured, and both were wrong. `--max-sessions` is set from a load test. Warm sessions now count against it: their replacements had overflowed the card. ONNX arena growth, cuDNN's algorithm search, CTranslate2's allocator and the warm-ups were measured too, and did not lower the peak. | #32, #52, perf/gpu-memory-levers |
+| B4 | How many sessions fit in GPU memory? | About 10 on 12 GB with whisper small and paced partials (B5), 12 with whisper's decoder states shared (`asr.states: 6`), 10–12 with base. Two automatic limits were built and measured, and both were wrong. `--max-sessions` is set from a load test. Warm sessions now count against it: their replacements had overflowed the card. ONNX arena growth, cuDNN's algorithm search, CTranslate2's allocator and the warm-ups were measured too, and did not lower the peak. Capping Kokoro's syntheses (`tts.max_concurrent: 2`) lowers it by 1–2 GB, but 12 sessions were served no better: an option, not the default. | #32, #52, #54, #57 |
 | B3 | Do the models get in each other's way? | Yes; emotion2vec+ is the largest GPU user under load. It is now batched across sessions. Thinning its partial estimates was ruled out. | #31, #33 |
 | B2 | Do finals wait behind drafts? | Yes, when sessions start at different times. Two ways of reordering NLLB's work were measured: one helped the median but hurt the tail, the other was worse. Neither ships; arrival order stays. | this report |
 | B5 | What do whisper small's partials cost under load? | Most of its capacity: each re-decodes the utterance and starts a draft translation. Partials are now paced by their decode time on the GPU: 12 sessions, first audio 4.4 → 2.1 s p50, a session alone as before. Skipping partials whose audio was late helped less and was dropped. | #51 |
@@ -79,26 +79,48 @@ Busy time per stage at 8 synchronized sessions, against 1 session:
 - **A full server reloaded every model after a round (#53):** a session lets go of its engines when its pipeline finishes, before its client disconnects. With no warm session (the pool full), a round that finished together freed every shared model, and the replacements loaded them all again: 3–4 loads of each model in one server's three rounds.
   - Clients connecting 1 s later waited for that: `ready` 1.3–1.7 s at 4 sessions and 2.4–2.7 s at 12.
   - The pool now keeps the models from start to stop (`ModelRetention`, `core/runtime/shared_cache.hpp`). That is one load per model, and `ready` takes 1 ms at 4 sessions, 0.3–0.4 s at 12 (the replacements' own state). First audio, throughput, GPU peak and spill are unchanged within noise.
-- **Where a session's GPU memory goes (perf/gpu-memory-levers, 2026-12-22):** each idle session after the first took 672 MiB with whisper small. Moving one engine at a time to the CPU attributed it:
+- **Where a session's GPU memory goes (#54, 2026-12-22):** each idle session after the first took 672 MiB with whisper small. Moving one engine at a time to the CPU attributed it:
   - whisper's decoder state ~320 MiB;
   - Kokoro ~320 MiB: its shared ONNX arena, grown by 12 warm-up syntheses at once;
   - emotion2vec+ ~45 MiB and ECAPA ~50 MiB;
   - NLLB ~0: one translator, ~1 GB fixed.
 
-  Running, the ONNX arenas grow with how many sessions use a model at once and keep what they reached. At 12 sessions Kokoro held 3.1 GB for at most 1.4–1.6 GB in use.
+  Running, the ONNX arenas grow with how many sessions use a model at once and keep what they reached. After three rounds at 12 sessions Kokoro held 3.0–4.0 GB for at most 1.7–1.8 GB in use, and 3.0 GB for at most 1.5 GB with `asr.states: 6` or at 10 sessions. (#54 first reported 3.1 GB for 1.4–1.6 GB at 12 sessions: that was after one round.)
 - **Whisper's states shared by the sessions (`asr.states: N`) fit 12 on the card.** A decode borrows a state for its call (`core/asr/whisper_engine.cpp`, `StatePool`). Each arm was a fresh server with three rounds (synchronized, staggered, synchronized), two blocks with the order reversed:
   - **12 sessions, one state each:** GPU memory in system RAM grew round after round, 0.7–0.8 → 1.4–1.9 → 2.3–2.8 GB. The staggered round took 5.1–5.9 s to first audio p50, the next synchronized round 3.4–5.2 s.
   - **12 sessions, 6 states:** nothing spilled. The staggered round took 3.7–4.9 s and the next synchronized round 1.8–2.6 s.
   - **8 states:** still spilled 1.3–1.8 GB by the second synchronized round.
   - **4 states:** also stayed on the card, but its p95 was later.
   - **At 10 sessions** the card did not run short. Sharing then cost p95 +0.3–0.6 s and up to 15% of throughput in synchronized rounds, where decodes waited 220–310 ms p50 for a state. The default stays one state per session, and `apps/README.md` recommends 6 for 12 sessions.
-- **Levers that did not lower the peak (one 12-session server each):**
-  - ONNX Runtime arenas that grow by what is asked (`kSameAsRequested`) held more after a round, not less: Kokoro 3.4 GB, emotion2vec+ 1.4 against 1.0, ECAPA 0.58 against 0.53, in hundreds of regions that could not merge.
+- **Levers that did not lower the peak (one 12-session server each, one synchronized round):**
+  - ONNX Runtime arenas that grow by what is asked (`kSameAsRequested`) held more after a round, not less: Kokoro 3.3 GB against 3.0, emotion2vec+ 1.4 against 1.0, ECAPA 0.58 against 0.53, in hundreds of regions that could not merge.
   - cuDNN's heuristic convolution search changed no arena.
   - CTranslate2 without its cache or with `cuda_malloc_async` spilled 1.8 and 0.8 GB, against 0.7.
   - Kokoro's warm-ups off saved 1.0 GB idle, but the first round grew its arena back.
 
   These options were removed again.
+- **Kokoro's syntheses capped (`tts.max_concurrent: N`, #57, 2026-12-22 to 24): an option, not the default.** Kokoro's arena is sized by how many clauses are synthesized at once. The limit is shared by the sessions, first come, first served, and held only for the model's run (`core/runtime/concurrency_limit.hpp`). Fresh servers with three rounds as for #54, with 4 runs per arm at 10 sessions and 2 at 12, the order reversed from block to block. The full table is in `apps/README.md`.
+
+  | 12 sessions, third round | In system RAM | First audio p50 | p95 | Utterances/s | Peak, all rounds |
+  |---|---|---|---|---|---|
+  | No limit, one state each | 1.9 GB | 2.0–2.1 s | 4.0–4.5 s | 2.79–2.80 | 11.6 GB |
+  | Cap 2 | none | 1.7–2.9 s | 2.5–6.3 s | 2.29–3.07 | 10.1–11.0 GB |
+  | Cap 6 | 1.2 GB | 2.1–2.5 s | 3.0–3.8 s | 2.88–2.93 | 11.6 GB |
+  | 6 decoder states | none | 1.7–2.3 s | 2.3–3.7 s | 2.86–3.05 | 10.0–11.0 GB |
+  | Cap 2 and 6 states | none | 1.7–1.8 s | 3.3–3.5 s | 2.81–2.83 | 8.9 GB |
+
+  - **Memory:** with a cap of 2 Kokoro's arena holds 1.0 GB instead of 3.0. With 4 or 6 it holds 2.0 GB, and 1.0–1.2 GB still spilled.
+  - **12 sessions were served no better for it.** Clauses waited 390–850 ms p50 and about 2 s p95 for their turn in synchronized rounds.
+  - **At 10 sessions and at one it cost nothing measurable.** 10 sessions, synchronized: first audio 1.33–1.63 s p50 against 1.37–1.68, 2.56–2.79 utterances/s against 2.61–2.75. One in real time: jfk.wav 397 ms p95 against 387–388, the sentences 643–647 ms in both.
+  - **So no default changed.** For 12 sessions `asr.states: 6` stays the recommendation. The cap adds 1–2 GB of room on top, for a smaller card or a GPU that does something else too, at about 6% of the throughput.
+  - **14 sessions with both** peaked at 9.2 GB with nothing spilled, but served 2.85–2.94 utterances/s, as 12 do. First audio took 2.4–3.9 s p50 synchronized and 5.1–5.3 s staggered. With memory out of the way, the GPU's time is the limit, so the capacity stays 12.
+  - **Shrinking the arena after every synthesis (dropped):** Kokoro's went back to 0.5 GB each time and first audio did not suffer, but the peak stayed at 11.3–11.6 GB and 1.3 GB spilled in the third round. On top of the cap it changed nothing (one server each).
+- **Does #54's result hold?** #54's check for a quiet machine looked at WSL's load average before each arm and could not see what Windows programs did. Measured again, with Windows watched during every run (for WSL, see the last point):
+  - **The memory result holds:** 6 states keep 12 sessions on the card, one state each spills 1.9 GB by the third round.
+  - **The speed-up is smaller:** in the third round the p50 is the same (1.7–2.3 s against 2.0–2.1) and the p95 lower (2.3–3.7 s against 4.0–4.5). #54 had 3.4–5.2 s p50 with one state each, so its machine was probably busier than it looked.
+  - **The cost at 10 sessions** is about 3% of the throughput, and a p95 of up to 2.9 s against 1.9 s.
+- **One crash, cause not proven.** A server with both options at 10 sessions died in its first round: a whisper decode stopped with "CUDA error: an illegal memory access was encountered", in the second in which Windows logged a GPU reset (nvlddmkm 153, "UCodeReset TDR occurred"). This laptop had logged GPU resets on six days before either option existed. 14 later servers with shared states, 7 of them at 10 sessions, had no error.
+- **Runs that did not count.** Another project's simulations in WSL disturbed 7 runs that had passed the check: it watched Windows during a run, but WSL only before it. The cap then looked 2–3× slower in some rounds at 10 sessions, and shrinking twice as slow at 12. All 7 were repeated with both watched throughout, and neither effect was real. The runs that were kept from before had none of these simulations beside them, by the simulations' own logs; other WSL load was checked only before each of them.
 
 ## B3: models contending for the GPU (#31, #33)
 
@@ -197,4 +219,5 @@ Every comparison above was made on mains power: on battery, the same runs vary m
 - **#51:** `core/asr/partial_pacer.hpp`, `asr_stage.{hpp,cpp}`, `asr_engine.hpp`, `config/pipeline.engines.yaml`, `tests/asr/test_asr.cpp`, `tests/support/test_context.hpp`, docs.
 - **#52:** `core/server/session_pool.{hpp,cpp}`, `apps/cli/main.cpp`, `tests/server/test_session_pool.cpp`, docs.
 - **#53:** `core/runtime/shared_cache.{hpp,cpp}`, `core/server/session_pool.{hpp,cpp}`, `bench/load_server.py` (`ready` delay), `tests/runtime/test_shared_cache.cpp`, `tests/server/test_session_pool.cpp`, docs.
-- **perf/gpu-memory-levers:** `core/asr/whisper_engine.cpp` (`states`), `asr_stage.cpp`, `core/runtime/onnx.{hpp,cpp}` (`log_gpu_memory`), `core/server/session_pool.cpp`, `config/pipeline.engines.yaml`, `tests/asr/test_asr.cpp`, docs.
+- **#54:** `core/asr/whisper_engine.cpp` (`states`), `asr_stage.cpp`, `core/runtime/onnx.{hpp,cpp}` (`log_gpu_memory`), `core/server/session_pool.cpp`, `config/pipeline.engines.yaml`, `tests/asr/test_asr.cpp`, docs.
+- **#57:** `core/runtime/concurrency_limit.hpp`, `core/tts/kokoro_engine.cpp` (`max_concurrent`), `tts_engine.hpp`, `tts_stage.cpp`, `config/pipeline.engines.yaml`, `tests/runtime/test_concurrency_limit.cpp`, docs.

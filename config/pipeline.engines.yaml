@@ -134,10 +134,10 @@ stages:
       speculate_pad_ms: 64
       # Whisper's decoder state (~270 MiB of GPU memory for small: KV caches and graph buffers):
       # auto = one per session. N = the sessions of a server share N, each decode borrowing one for
-      # its call. 12 sessions on a 12 GB card spilled 2.3-2.8 GB into system RAM by their third
-      # round with one each, and nothing with 6 (first audio p50 3.4-5.2 -> 1.8-2.6 s). At 10
-      # sessions sharing only cost: p95 +0.3-0.6 s in synchronized rounds (apps/README.md, "How
-      # many sessions fit"). A session alone has one state either way.
+      # its call. 12 sessions on a 12 GB card spilled 1.9-2.8 GB into system RAM by their third
+      # round with one each, and nothing with 6 (first audio p95 there 4.0-4.5 -> 2.3-3.7 s). At 10
+      # sessions sharing only cost: p95 1.7-1.9 -> 1.7-2.9 s in synchronized rounds
+      # (apps/README.md, "How many sessions fit"). A session alone has one state either way.
       states: auto
 
   - name: emotion
@@ -257,6 +257,13 @@ stages:
       style_emotions: [anger, joy, sadness]
       max_first_words: 3
       threads: 6              # ORT spinning measured no faster here, at +50% CPU: left off
+      # How many clauses the sessions of a server synthesize at once, at most; the others wait
+      # their turn. auto = no limit. ONNX Runtime's GPU memory pool keeps what the busiest moment
+      # took: 3-4 GB for Kokoro at 12 sessions, 1 GB with 2. Set 2 when GPU memory is short: it
+      # kept 12 sessions on a 12 GB card, but first audio and throughput got no better there, and
+      # were as without it at 1 and 10 sessions. For 12 sessions asr.states: 6 is the better
+      # choice (apps/README.md, "How many sessions fit").
+      max_concurrent: auto
       chunk_ms: 100
       # Phase 4: adaptive pacing. The Hindi runs 0.9-2.4x as long as the English, so translations
       # queue up when the speaker talks on. An utterance is spoken faster when:
