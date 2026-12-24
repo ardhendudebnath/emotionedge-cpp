@@ -27,6 +27,7 @@ struct SynthesisRequest {
     /// engines that steer style directly (Kokoro's learned per-emotion style offsets).
     const EmotionState* emotion = nullptr;
     bool utterance_final = true;               ///< last clause: apply the final contour
+    bool loading = false;                      ///< a warm-up or calibration as the session loads, not speech
 };
 
 struct SynthesisResult {

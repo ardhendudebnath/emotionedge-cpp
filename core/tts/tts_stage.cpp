@@ -96,6 +96,7 @@ void TtsStage::open(StageContext& ctx) {
         SynthesisRequest req;
         req.text = text;
         req.language = ctx.pipeline().target_language;
+        req.loading = true;
         engine->synthesize(req, result_);
         // A first estimate of this voice's pace for adaptive pacing, until real clauses refine it.
         if (result_.sample_rate > 0) {

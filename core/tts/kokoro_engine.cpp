@@ -27,13 +27,17 @@
 #include <fstream>
 #include <limits>
 #include <map>
+#include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "core/audio/dsp.hpp"
 #include "core/audio/speaker.hpp"
+#include "core/runtime/concurrency_limit.hpp"
 #include "core/runtime/log.hpp"
 #include "core/runtime/onnx.hpp"
+#include "core/runtime/shared_cache.hpp"
 #include "core/translate/languages.hpp"
 #include "core/tts/espeak.hpp"
 #include "core/tts/kokoro_g2p.hpp"
@@ -74,11 +78,28 @@ struct KokoroVoice {
     std::vector<float> pack;  // [510 x 256], loaded on first use
 };
 
+/// `max_concurrent: N`: the engines of one model and device synthesize N clauses at once at most.
+/// ONNX Runtime's GPU arena grows with how many run together and keeps what it grew to. Null
+/// with `auto`: no limit.
+std::shared_ptr<ConcurrencyLimit> shared_limit(const fs::path& model, const Params& params,
+                                               const onnx::SessionConfig& config) {
+    const std::size_t size = concurrency_limit(params, "max_concurrent");
+    if (size == 0) return nullptr;
+    static SharedCache<ConcurrencyLimit> limits;
+    std::string key = fs::weakly_canonical(model).string() + '|' + std::to_string(config.gpu_id) + '|' + std::to_string(size);
+    for (const std::string& provider : config.providers) key += '|' + provider;
+    return limits.get(key, [&] {
+        log::info("tts: at most ", size, " Kokoro syntheses at once");
+        return std::make_shared<ConcurrencyLimit>(size);
+    });
+}
+
 class KokoroEngine final : public ITtsEngine {
 public:
     KokoroEngine(const std::string& dir, const Params& params, const ModelRegistry* registry)
         : dir_(dir),
           session_(onnx::shared_session((dir_ / "model.onnx").string(), onnx::session_config(params, registry))),
+          limit_(shared_limit(dir_ / "model.onnx", params, onnx::session_config(params, registry))),
           espeak_voice_(params.str("espeak_voice", "hi")),
           match_(params.str("voice_match", "pitch")),
           controls_(params.flag("prosody_controls", true)),
@@ -124,6 +145,7 @@ public:
             SynthesisRequest warm;
             warm.text = text;
             warm.language = espeak_voice_;
+            warm.loading = true;
             SynthesisResult ignored;
             synthesize(warm, ignored);
         }
@@ -217,8 +239,17 @@ public:
         static constexpr std::array<const char*, 8> kInputs{"input_ids", "style", "speed",    "dur_scale",
                                                             "accent",    "pitch_st", "range", "fall"};
         static constexpr std::array<const char*, 2> kOutputs{"audio", "durations"};
+        std::optional<ConcurrencyLimit::Slot> slot;  // for the model's run only
+        if (limit_) {
+            double waited_ms = 0.0;
+            slot.emplace(limit_->acquire(waited_ms));
+            if (waited_ms >= 1.0) {
+                log::debug("tts: waited ", std::lround(waited_ms), " ms to synthesize", req.loading ? " (loading)" : "");
+            }
+        }
         auto result = session_->Run(Ort::RunOptions{nullptr}, kInputs.data(), inputs.data(), inputs.size(),
                                     kOutputs.data(), kOutputs.size());
+        slot.reset();
 
         const float* audio = result[0].GetTensorData<float>();
         const std::size_t samples = result[0].GetTensorTypeAndShapeInfo().GetElementCount();
@@ -351,6 +382,7 @@ private:
 
     fs::path dir_;
     std::shared_ptr<Ort::Session> session_;
+    std::shared_ptr<ConcurrencyLimit> limit_;  ///< null: no limit
     Ort::MemoryInfo memory_ = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
     std::string espeak_voice_;
     std::string match_;

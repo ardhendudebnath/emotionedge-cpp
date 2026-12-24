@@ -28,6 +28,7 @@ add_executable(ee_tests
     server/test_security.cpp
     server/test_session_pool.cpp
     runtime/test_batcher.cpp
+    runtime/test_concurrency_limit.cpp
     runtime/test_config.cpp
     runtime/test_graph.cpp
     runtime/test_install_paths.cpp

@@ -273,18 +273,69 @@ Each client gets one live session, the same threaded graph as `live` (`core/serv
       not run short, so sharing only cost: p95 +0.3–0.6 s and up to 15% fewer utterances per
       second in synchronized rounds. The default stays one state per session.
     - **A session alone is unchanged:** it has one state either way.
-  - **The other memory levers tried did not help** (12 sessions, one server each, 2026-12-22).
-    Each ONNX model's GPU arena keeps what it grew to. At 12 sessions, Kokoro's held 3.1 GB for at
-    most 1.4–1.6 GB in use: it doubles as it grows, for 12 syntheses at once.
+    - **Measured again on a machine watched for load** (the table under the next point): the memory
+      result holds, the speed-up is smaller. The runs above did not check what Windows programs
+      were doing, and their servers with one state each were slower than the same servers later:
+      3.4–5.2 s to first audio p50 in the last round, against 2.0–2.1 s. There, 6 states gave the
+      same p50 as one each, and a p95 of 2.3–3.7 s against 4.0–4.5 s. At 10 sessions sharing took
+      about 3% of the throughput, and p95 reached 2.9 s against 1.9 s.
+  - **Capping Kokoro's syntheses saves 1–2 GB but serves no better: `--set tts.max_concurrent=2`.**
+    ONNX Runtime's GPU memory pool grows to what the busiest moment took and keeps it: 3.0 GB for
+    Kokoro, for 1.1–1.6 GB in use. With `tts.max_concurrent: N`, all sessions together synthesize
+    at most N clauses at once, and the others wait, first come, first served. With 2 the pool
+    stays at 1.0 GB. Servers and rounds as above, 4 runs per arm at 10 sessions and 2 at 12, the
+    order reversed from block to block (2026-12-22 to 24, on `07c37c6`). "Both" is 6 states and a
+    cap of 2:
+
+    | Sessions, round | First audio p50, neither / cap 2 / 6 states / both | p95 | Utterances/s | Peak GPU memory | In system RAM |
+    |---|---|---|---|---|---|
+    | 10, both sync | 1.37–1.68 / 1.33–1.63 / 1.33–1.76 / 1.27–1.51 s | 1.69–1.86 / 1.72–1.97 / 1.67–2.90 / 1.78–2.70 s | 2.61–2.75 / 2.56–2.79 / 2.47–2.68 / 2.47–2.77 | 11.1–11.2 / 9.1 / 9.6–9.7 / 7.6–7.7 GB | none |
+    | 10, staggered | 3.06–3.47 / 2.82–3.49 / 2.71–3.32 / 2.81–3.33 s | 4.31–5.06 / 4.31–5.03 / 3.93–5.16 / 4.42–5.88 s | 1.58–1.77 / 1.58–1.74 / 1.62–1.87 / 1.61–1.81 | | none |
+    | 12, first sync | 1.67–2.32 / 2.10–2.19 / 2.00–2.30 / 1.83–1.96 s | 3.89–4.06 / 3.39–3.67 / 2.34–3.90 / 3.95–4.32 s | 2.79–2.84 / 2.76–3.02 / 2.75–3.15 / 2.69–2.72 | 11.6 / 10.1 / 10.0–11.0 / 8.9 GB | **0.7–0.8 GB** / none / none / none |
+    | 12, staggered | 3.93–3.95 / 4.14–4.25 / 3.20–3.67 / 3.99–4.03 s | 5.32–5.94 / 6.03–7.52 / 5.20–5.25 / 5.75–6.66 s | 1.90–1.94 / 1.74–1.82 / 1.77–1.83 / 1.74–1.77 | | **0.7 GB** / none / none / none |
+    | 12, next sync | 2.01–2.13 / 1.70–2.91 / 1.74–2.26 / 1.70–1.82 s | 4.02–4.50 / 2.52–6.30 / 2.30–3.74 / 3.32–3.54 s | 2.79–2.80 / 2.29–3.07 / 2.86–3.05 / 2.81–2.83 | 11.4 / 10.2–11.0 / 11.0 / 8.9 GB | **1.9 GB** / none / none / none |
+
+    - **The default stays no limit** (`auto`). A cap of 2 kept 12 sessions on the card, but first
+      audio and throughput were no better for it: clauses waited 390–850 ms p50 and about 2 s p95
+      for their turn in synchronized rounds. At 10 sessions it cost nothing measurable. Neither
+      did it for a session alone in real time (jfk.wav 397 ms end to end p95 against 387–388, the
+      sentences 643–647 against 643–647; medians of 5 runs, two blocks).
+    - **For 12 sessions, 6 decoder states are the better choice.** Add the cap when the card must
+      hold something else too, or is smaller: with both, 12 sessions peak at 8.9 GB and 10 at
+      7.7 GB. Against 6 states alone that cost about 6% of the throughput at 12.
+    - **2 is the number.** 4 and 6 let the pool grow to 2.0 GB, and 1.0–1.2 GB still spilled by the
+      last round.
+    - **14 sessions fit with both, but gain nothing:** 9.2 GB at the peak, nothing spilled and
+      nobody refused, but 2.85–2.94 utterances/s, as at 12. First audio took 2.4–3.9 s p50
+      synchronized (p95 5.6–6.1 s) and 5.1–5.3 s staggered. The GPU's time is the limit there, not
+      its memory.
+    - **One server crashed.** With both options at 10 sessions, a whisper decode stopped with
+      "CUDA error: an illegal memory access was encountered" in the second in which Windows logged
+      a GPU reset. The cause is not proven. This laptop had logged such resets on six days before
+      either option existed, and 14 later servers with shared states, 7 of them at 10 sessions,
+      ran without an error.
+    - **Check WSL's load as well as Windows'.** Another project's simulations, running in WSL,
+      disturbed five of these runs (and both that shrank the pool, below) unnoticed at first. They
+      made the cap look 2–3× slower in some rounds at 10 sessions. Those runs were repeated, and
+      the disturbed ones are not in the table.
+  - **The other memory levers tried did not help** (12 sessions, one server and one synchronized
+    round each, 2026-12-22). Each ONNX model's GPU arena keeps what it grew to. At 12 sessions,
+    Kokoro's held 3.0 GB after one round and 3.0–4.0 GB after three, for at most 1.7–1.8 GB in use:
+    it doubles as it grows, for 12 syntheses at once.
+    - **Shrinking Kokoro's arena after every synthesis** (ONNX Runtime's
+      `memory.enable_memory_arena_shrinkage`; three rounds, 2026-12-24) brought it back to 0.5 GB
+      each time, at the same first audio. But the other models took the room: the peak stayed at
+      11.3–11.6 GB, and 1.3 GB spilled in the third round. With a cap of 2 as well, nothing
+      spilled, as with the cap alone, and the peak was no lower (11.0–11.1 GB). Removed again.
     - **Arenas that grow by what is asked** (ONNX Runtime's `kSameAsRequested`) held more, not
-      less, once a round had run: Kokoro 3.4 GB, emotion2vec+ 1.4 GB against 1.0, ECAPA 0.58
-      against 0.53. Freed blocks in hundreds of small regions could not be merged.
+      less, once a round had run: Kokoro 3.3 GB against 3.0, emotion2vec+ 1.4 against 1.0, ECAPA
+      0.58 against 0.53. Freed blocks in hundreds of small regions could not be merged.
     - **cuDNN's heuristic algorithm search** in place of the exhaustive one changed no arena.
     - **CTranslate2's allocator** (`CT2_CUDA_CACHING_ALLOCATOR_CONFIG` with no cache, or
       `CT2_CUDA_ALLOCATOR=cuda_malloc_async`) spilled as much or more: 1.8 and 0.8 GB, against 0.7.
     - **Warm-ups:** every Kokoro engine synthesizes a phrase when its session loads, 12 at once at
       start. Without them, 12 idle sessions took 1.0 GB less, but the first round grew Kokoro's
-      arena back to 3.1 GB, so the peak did not move.
+      arena back to 3.0 GB, so the peak did not move.
   - **Unpaced, whisper small fit about 8 sessions.** Up to 8 it serves as many utterances per
     second as base, with first audio about 30% later at 6 and 8 sessions. At 10 its peak memory
     reaches 11.2–11.6 GB of the card's 11.9. At 12 first audio takes 4.5 s against base's 1.7 s,
@@ -306,8 +357,9 @@ Each client gets one live session, the same threaded graph as `live` (`core/serv
     `asr.states: 6`, 12 sessions spilled nothing (above).
   - **Set `--max-sessions` from a load test on the server's own GPU**, at most what the table
     shows before latency climbs: 10 here with small and paced partials, 12 with
-    `--set asr.states=6` as well, 10–12 with base. Two ways of setting it from GPU
-    memory were built and measured, and neither holds:
+    `--set asr.states=6` as well, 10–12 with base. `--set tts.max_concurrent=2` does not raise
+    it: 14 sessions then fit in memory, but wait longer and get no more done (above). Two ways of
+    setting it from GPU memory were built and measured, and neither holds:
     - **Free memory, read as sessions load:** memory the engines cached in a busy round reads as
       used, so 5 of 8 clients were refused in a round that fit. Connections arriving together all
       passed the check before any of them had allocated.
